@@ -106,12 +106,12 @@ fig_mu_a.suptitle("Absorption Spectra for Three-Layer Tissue Model", fontsize = 
 
 for ax in axes_mu_a:
     ax.set_xlabel("Wavelength (nm)", fontsize = 18)
-    ax.set_ylabel(r"Absorption $\mu_a$ (mm$^{-1}$)", fontsize = 18)
     ax.tick_params(axis = "both", labelsize = 18)
     ax.grid(True, alpha=0.3)
 
 
 # Simulated absorption spectra plots
+axes_mu_a[0].set_ylabel(r"Absorption $\mu_a$ (mm$^{-1}$)", fontsize = 18)
 axes_mu_a[0].plot(params.norm_wavelength_nm.loc[exp.wavelength_bound_1:exp.wavelength_bound_2], 
                   params.epi_mu_a_sim.loc[exp.wavelength_bound_1:exp.wavelength_bound_2], 
                   label = "Constituent-Based Model (Adopted)", 
@@ -120,7 +120,7 @@ axes_mu_a[0].text(600,
                   0.2, 
                   "M=2.5%", 
                   color = "red",
-                  fontsize = 10)
+                  fontsize = 14)
 
 axes_mu_a[0].plot(params.norm_wavelength_nm.loc[exp.wavelength_bound_1:exp.wavelength_bound_2], 
                   params.epi_mu_a_sim_Jolivot_SPT_II.loc[exp.wavelength_bound_1:exp.wavelength_bound_2], 
@@ -146,7 +146,7 @@ axes_mu_a[0].text(713.5,
                   9.11, 
                   "M=44.7%", 
                   color = "red",
-                  fontsize = 10)
+                  fontsize = 14)
 
 axes_mu_a[0].set_title("Epidermis", fontsize = 18)
 
@@ -161,21 +161,16 @@ axes_mu_a[1].plot(params.norm_wavelength_nm.loc[exp.wavelength_bound_1:850],
                   color = "red",
                   )
 axes_mu_a[1].text(850, 
-                  0, 
+                  -0.003, 
                   "Simplified dermis\nabsorption model\n", 
                   color = "red",
-                  fontsize = 10)
+                  fontsize = 14)
 
 axes_mu_a[1].plot(
     uncertain.derm_mu_a_sim_df.loc[exp.wavelength_bound_1:exp.wavelength_bound_2], 
     color = "red",
     alpha = 0.02
     )
-# axes_mu_a[1].plot(
-#     uncertain.Jonasson_derm_mu_a_sim_df.loc[exp.wavelength_bound_1:exp.wavelength_bound_2], 
-#     color = "red",
-#     alpha = 0.02
-#     )
 axes_mu_a[1].set_title("Dermis", fontsize = 18)
 
 
@@ -214,9 +209,6 @@ axes_mu_a[1].plot(df_Jonasson_derm_mu_a.loc[exp.wavelength_bound_1:exp.wavelengt
                   label = "Jonasson 2023",
                   linestyle = "--")
 
-# axes_mu_a[1].plot(df_Shimojo_derm_mu_a.loc[exp.wavelength_bound_1:exp.wavelength_bound_2], 
-#                   color = "black",
-#                   linestyle = "--")
 
 axes_mu_a[2].plot(df_Ganesan_sub_mu_a.loc[exp.wavelength_bound_1:exp.wavelength_bound_2], 
                   color = "black", 
@@ -232,9 +224,9 @@ axes_mu_a[2].scatter(x = 650,
                      label = "Weber 2009",
                      s = 100)
 
-axes_mu_a[0].legend(fontsize = 10)
-axes_mu_a[1].legend(fontsize = 10)
-axes_mu_a[2].legend(fontsize = 10)
+axes_mu_a[0].legend(fontsize = 14)
+axes_mu_a[1].legend(fontsize = 14)
+axes_mu_a[2].legend(fontsize = 14)
 
 fig_mu_s, axes_mu_s = plt.subplots(1, 3, layout = "constrained")
 fig_mu_s.get_layout_engine().set(h_pad = 0.1, w_pad = 0.1)
@@ -242,11 +234,10 @@ fig_mu_s.suptitle("Reduced Scattering Spectra for Three-Layer Tissue Model", fon
 
 for ax in axes_mu_s.flat:
     ax.set_xlabel("Wavelength (nm)", fontsize = 18)
-    ax.set_ylabel(r"Reduced Scattering $\mu_s'$ (mm$^{-1}$)", fontsize = 18)
     ax.tick_params(axis = "both", labelsize = 18)
     ax.grid(True, alpha=0.3)
 
-
+axes_mu_s[0].set_ylabel(r"Reduced Scattering $\mu_s'$ (mm$^{-1}$)", fontsize = 18)
 axes_mu_s[0].plot(exp.Salomatina_epidermis_mu_red_s.loc[exp.wavelength_bound_1:exp.wavelength_bound_2],
                   label = "Salomatina 2006 (Adopted)",
                   linestyle = "--",
@@ -262,9 +253,9 @@ axes_mu_s[2].plot(exp.Salomatina_subcutaneous_mu_red_s.loc[exp.wavelength_bound_
                   linestyle = "--",
                   color = "black")
 
-axes_mu_s[0].legend(fontsize = 10)
-axes_mu_s[1].legend(fontsize = 10)
-axes_mu_s[2].legend(fontsize = 10)
+axes_mu_s[0].legend(fontsize = 14)
+axes_mu_s[1].legend(fontsize = 14)
+axes_mu_s[2].legend(fontsize = 14)
 
 # 930 nm lipid absorption feature
 axes_mu_a[2].vlines(
@@ -282,7 +273,7 @@ axes_mu_a[2].text(
     "930 nm\nC-H overtone",
     ha = "center",
     va = "bottom",
-    fontsize = 10
+    fontsize = 14
 )
 
 # 970 nm water absorption feature
@@ -301,7 +292,7 @@ axes_mu_a[1].text(
     "970 nm\nH$_2$O O-H \novertone",
     ha = "center",
     va = "bottom",
-    fontsize = 10
+    fontsize = 14
 )
 
 axes_mu_a[2].vlines(
@@ -319,7 +310,7 @@ axes_mu_a[2].text(
     "970 nm\nH$_2$O O-H \novertone",
     ha = "center",
     va = "bottom",
-    fontsize = 10
+    fontsize = 14
 )
 
 # Deoxy Hb absorption
@@ -338,7 +329,7 @@ axes_mu_a[1].text(
     "760 nm\nHb Electron Transfer",
     ha = "center",
     va = "bottom",
-    fontsize = 10
+    fontsize = 14
 )
 
 axes_mu_a[2].vlines(
@@ -356,7 +347,7 @@ axes_mu_a[2].text(
     "760 nm\nHb Electron Transfer",
     ha = "center",
     va = "bottom",
-    fontsize = 10
+    fontsize = 14
 )
 
 

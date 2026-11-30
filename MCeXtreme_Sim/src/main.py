@@ -12,7 +12,7 @@ I_dark = 50e-9                                  # A
 R = 10000                                       # ohms
 T = 298.15            
 bandwidth = 10                                  # Hz
-k_fluc = [0, 1e-6, 1e-5, 1e-4, 1e-3, 1e-2]      # 0.1% - 0.00001% LED Fluctuation assumption
+k_fluc = [0, 1e-6, 1e-5, 1e-4, 1e-3]      # 0% to 0.1% LED Fluctuation assumption
 responsivity =  (pd.read_csv(MCX_DIR / "Photodiodes" / "G10899-02K_responsivity.csv")
                   .set_index("wavelength_nm")
                   )     # A/W
@@ -161,10 +161,12 @@ E_water = (dA_dW_df * 0.01) / dA_dCg_df
 #For different values of LED flucuations
 C_gmin = []
 C_gmin_tot = []
+SNR_list = []
 
 for k in k_fluc:
     i_noise = np.sqrt(i_thermal**2 + i_dark**2 + i_shot**2 + (k * I_det)**2) # Noise which accounts for a range of LED fluctation constants
     SNR = abs(I_det) / i_noise
+    SNR_list.append(SNR)
 
     # Glucose Detection Limit w/o confounders
     C_gmin.append(1 / (abs(dA_dCg_df) * SNR))
@@ -236,37 +238,30 @@ ax_WPI[0, 1] = fig_WPI.add_subplot(gs[0:2, 1])
 ax_WPI[1, 0] = fig_WPI.add_subplot(gs[2:4, 0])
 ax_WPI[1, 1] = fig_WPI.add_subplot(gs[2:4, 1])
 
-ax_WPI[1, 2] = fig_WPI.add_subplot(gs[1:3, 2])
 
 dA_dCg_df.plot(ax = ax_WPI[0, 0])
-ax_WPI[0, 0].set_title("Glucose Sensitivity")
+ax_WPI[0, 0].set_title("Glucose Sensitivity", fontsize = 18)
 ax_WPI[0, 0].set_xlabel("")
 ax_WPI[0, 0].set_ylabel("$dA/dC_g$", fontsize = 18)
 ax_WPI[0, 0].tick_params(axis = "x", labelbottom = False)
 
-beta_derm_df.plot(ax = ax_WPI[1, 0], legend = False)
-ax_WPI[1, 0].set_title("Dermal Absorption Sensitivity")
+dA_dB_df.plot(ax = ax_WPI[1, 0], legend = False)
+ax_WPI[1, 0].set_title("Blood Interference", fontsize = 18)
 ax_WPI[1, 0].set_xlabel("Wavelength (nm)", fontsize = 18)
-ax_WPI[1, 0].set_ylabel("Dermal Path Fraction (%)", fontsize = 18)
-
+ax_WPI[1, 0].set_ylabel("$dA/dB$", fontsize = 18)
 
 power_dB_df.plot(ax = ax_WPI[0, 1], legend = False)
-ax_WPI[0, 1].set_title("Detected Optical Power")
+ax_WPI[0, 1].set_title("Detected Optical Power", fontsize = 18)
 ax_WPI[0, 1].set_xlabel("")
 ax_WPI[0, 1].set_ylabel("Power (dB)", fontsize = 18)
 ax_WPI[0, 1].tick_params(axis = "x", labelbottom = False)
 
-
 dA_dW_df.plot(ax = ax_WPI[1, 1], legend = False)
-ax_WPI[1, 1].set_title("Water Interference")
+ax_WPI[1, 1].set_title("Water Interference", fontsize = 18)
 ax_WPI[1, 1].set_xlabel("Wavelength (nm)", fontsize = 18)
 ax_WPI[1, 1].set_ylabel("$dA/dW$", fontsize = 18)
 
 
-dA_dB_df.plot(ax = ax_WPI[1, 2], legend = False)
-ax_WPI[1, 2].set_title("Blood Interference")
-ax_WPI[1, 2].set_xlabel("Wavelength (nm)", fontsize = 18)
-ax_WPI[1, 2].set_ylabel("$dA/dB$", fontsize = 18)
 
 
 
@@ -275,6 +270,7 @@ for ax in fig_WPI.axes:
     ax.tick_params(axis = "both", labelsize = 18)
 
 fig_fluc = plt.figure(layout="constrained")
+fig_fluc.suptitle("Effect of LED Intensity Fluctuations", fontsize = 18)
 fig_fluc.get_layout_engine().set(
     hspace=0,
     h_pad=0.01
@@ -291,36 +287,34 @@ ax_fluc[1, 1] = fig_fluc.add_subplot(gs[2:4, 1])
 
 ax_fluc[1, 2] = fig_fluc.add_subplot(gs[1:3, 2])
 
-C_gmin[0].plot(ax = ax_fluc[0, 0])
-ax_fluc[0, 0].set_title("K =")
+C_gmin_tot[0].plot(ax = ax_fluc[0, 0])
+ax_fluc[0, 0].set_title("K = 0", fontsize = 18)
 ax_fluc[0, 0].set_xlabel("")
 ax_fluc[0, 0].set_ylabel("$C_{g,min}$", fontsize = 18)
 ax_fluc[0, 0].tick_params(axis = "x", labelbottom = False)
 
-C_gmin[1].plot(ax = ax_fluc[1, 0], legend = False)
-ax_fluc[1, 0].set_title("K =")
+C_gmin_tot[1].plot(ax = ax_fluc[1, 0], legend = False)
+ax_fluc[1, 0].set_title("K = 1e-6", fontsize = 18)
 ax_fluc[1, 0].set_xlabel("Wavelength (nm)", fontsize = 18)
 ax_fluc[1, 0].set_ylabel("$C_{g,min}$", fontsize = 18)
 
 
 
-C_gmin[2].plot(ax = ax_fluc[0, 1], legend = False)
-ax_fluc[0, 1].set_title("K =")
+C_gmin_tot[2].plot(ax = ax_fluc[0, 1], legend = False)
+ax_fluc[0, 1].set_title("K = 1e-5", fontsize = 18)
 ax_fluc[0, 1].set_xlabel("")
 ax_fluc[0, 1].tick_params(axis = "x", labelbottom = False)
 
 
-C_gmin[3].plot(ax = ax_fluc[1, 1], legend = False)
-ax_fluc[1, 1].set_title("K =")
+C_gmin_tot[3].plot(ax = ax_fluc[1, 1], legend = False)
+ax_fluc[1, 1].set_title("K = 1e-4", fontsize = 18)
 ax_fluc[1, 1].set_xlabel("Wavelength (nm)", fontsize = 18)
 
 
 
-C_gmin[4].plot(ax = ax_fluc[1, 2], legend = False)
-ax_fluc[1, 2].set_title("K =")
+C_gmin_tot[4].plot(ax = ax_fluc[1, 2], legend = False)
+ax_fluc[1, 2].set_title("K = 1e-3", fontsize = 18)
 ax_fluc[1, 2].set_xlabel("Wavelength (nm)", fontsize = 18)
-
-
 
 
 for ax in fig_fluc.axes:
@@ -328,21 +322,78 @@ for ax in fig_fluc.axes:
     ax.tick_params(axis = "both", labelsize = 18)
     ax.set_yscale("log")
 
- 
 
-C_gmin[-1].plot()
-plt.title("Glucose Detection Limit Without Confounders")
+C_gmin[0].plot()
+plt.title("Glucose Detection Limit Without Confounders", fontsize = 18)
 plt.xlabel("Wavelength (nm)", fontsize = 18)
 plt.ylabel("$C_{g,min}$", fontsize = 18)
 plt.yscale("log")
+plt.tick_params(axis = "both", labelsize = 18)
 plt.grid(visible = True)
 
-C_gmin_tot[-1].plot()
-plt.title("Glucose Detection Limit With Confounders")
+C_gmin_tot[0].plot()
+plt.title("Glucose Detection Limit With Confounders", fontsize = 18)
 plt.xlabel("Wavelength (nm)", fontsize = 18)
 plt.ylabel("$C_{g,min}$", fontsize = 18)
 plt.yscale("log")
+plt.tick_params(axis = "both", labelsize = 18)
 plt.grid(visible = True)
+
+print("Glucose detection limit without confounders for various K values")
+print("===============================")
+for i, k in enumerate(k_fluc):
+
+    df = C_gmin[i]
+
+    wavelength, sds = df.stack().idxmin()
+    min_cg = df.loc[wavelength, sds]
+
+    snr = SNR_list[i].loc[wavelength, sds]
+    glucose_sensitivity = dA_dCg_df.loc[wavelength, sds]
+    blood_interference = dA_dB_df.loc[wavelength, sds]
+    water_interference = dA_dW_df.loc[wavelength, sds]
+
+    blood_absorption = derm_dA_dB_dmu_a.loc[wavelength, sds]
+    blood_scattering = derm_dA_dB_dmu_s.loc[wavelength, sds]
+
+    print(f"Best sensor configuration for K = {k}")
+    print(f"Wavelength: {wavelength} nm")
+    print(f"SDS: {sds}")
+    print(f"Minimum glucose detection limit: {min_cg:.6f}")
+    print(f"SNR: {snr:.6e}")
+    print(f"Glucose sensitivity: {glucose_sensitivity:.6e}")
+    print(f"Blood interference: {blood_interference:.6e}")
+    print(f"Water interference: {water_interference:.6e}")
+    
+    print("===============================")
+
+print("\nGlucose detection limit with confounders for various K values")
+print("===============================")
+for i, k in enumerate(k_fluc):
+
+    df = C_gmin_tot[i]
+
+    wavelength, sds = df.stack().idxmin()
+    min_cg = df.loc[wavelength, sds]
+
+    snr = SNR_list[i].loc[wavelength, sds]
+    glucose_sensitivity = dA_dCg_df.loc[wavelength, sds]
+    blood_interference = dA_dB_df.loc[wavelength, sds]
+    water_interference = dA_dW_df.loc[wavelength, sds]
+
+    blood_absorption = derm_dA_dB_dmu_a.loc[wavelength, sds]
+    blood_scattering = derm_dA_dB_dmu_s.loc[wavelength, sds]
+    
+    print(f"Best sensor configuration for K = {k}")
+    print(f"Wavelength: {wavelength} nm")
+    print(f"SDS: {sds}")
+    print(f"Minimum glucose detection limit: {min_cg:.6f}")
+    print(f"SNR: {snr:.6e}")
+    print(f"Glucose sensitivity: {glucose_sensitivity:.6e}")
+    print(f"Blood interference: {blood_interference:.6e}")
+    print(f"Water interference: {water_interference:.6e}")
+
+    print("===============================")
 
 
 plt.show()
