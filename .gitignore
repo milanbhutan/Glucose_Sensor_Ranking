@@ -8,4 +8,5 @@ __pycache__/
 .coverage
 htmlcov/
 
-MCeXtreme_Sim/graphical_abstract.py
+graphical_abstract.py
+graphical_abstract.pdf
