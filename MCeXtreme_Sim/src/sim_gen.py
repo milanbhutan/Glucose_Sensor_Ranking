@@ -16,7 +16,17 @@ error_metrics_path.mkdir(parents = True, exist_ok = True)
 
 wavelength_range = range(600, 1701, 10)
 batches = 5
-sds = ["SDS_1.7mm", "SDS_2.0mm", "SDS_2.3mm", "SDS_2.6mm", "SDS_2.9mm"]
+sds = ["SDS_0.5mm", 
+       "SDS_0.8mm", 
+       "SDS_1.1mm", 
+       "SDS_1.4mm", 
+       "SDS_1.7mm", 
+       "SDS_2.0mm", 
+       "SDS_2.3mm", 
+       "SDS_2.6mm", 
+       "SDS_2.9mm",
+       "SDS_3.2mm",
+       "SDS_3.5mm"]
 
 # Glucose Effects
 dmu_s_dCg = -0.0029
@@ -36,9 +46,6 @@ df_dmu_a_dCg_1000_1700 = (
 df_dmu_a_dCg = pd.concat([df_dmu_a_dCg_600_999, df_dmu_a_dCg_1000_1700])
 
 dmu_a_dCg = df_dmu_a_dCg.loc[:, "dmu_a_dCg_mm_inv_per_mmol_L"]
-
-
-
 
 
 

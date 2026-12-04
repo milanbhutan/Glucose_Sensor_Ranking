@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 import tissue_model.exp_data as exp
-
+from typing import Literal, NamedTuple
 
 
 # ==========================================================
@@ -28,16 +28,29 @@ g_1000_1700_ser = pd.Series(data = g_1000_1700, index = norm_wavelength_nm.loc[1
 
 g = pd.concat([g_200_1000_ser, g_1000_1700_ser])
 
-def epi(
+LayerName = Literal[
+    "epidermis",
+    "dermis",
+    "subcutaneous",
+]
+
+class LayerReturn(NamedTuple):
+    mu_a: pd.Series
+    mu_s: pd.Series
+    g: pd.Series
+    n: float
+    mu_red_s: pd.Series
+
+def layer(
     B: float,
     S: float,
     W: float,
     F: float,
     M: float,
     baseline: pd.Series,
-) -> tuple[pd.Series, pd.Series, pd.Series, float, pd.Series]:
+    layer: LayerName,
+) -> LayerReturn:
     R = 1 - (B + W + F + M) # need R calculated here for uncertainty analysis
-    
     if(R < 0):
         R = 0
     mu_a = ( 
@@ -49,79 +62,25 @@ def epi(
     + (R * baseline) # baseline tissue absorption
     ).loc[600:1700]
 
-    # epidermis scattering
-    mu_red_s = exp.Salomatina_epidermis_mu_red_s.loc[600:1700]
+    # layer specific configuration
+    match(layer):
+        case "epidermis":
+            mu_red_s = exp.Salomatina_epidermis_mu_red_s.loc[600:1700]
+        case "dermis":
+            mu_red_s = exp.Salomatina_dermis_mu_red_s.loc[600:1700]
+        case "subcutaneous":
+            mu_red_s = exp.Salomatina_subcutaneous_mu_red_s.loc[600:1700]
 
     mu_s = mu_red_s / (1 - g.loc[600:1700])
 
     # Jacques 2013 refractive index
     n = ((1 - W) * n_dry) + W * n_water
     
-    return mu_a, mu_s, g, n, mu_red_s
-
-def derm(
-    B: float,
-    S: float,
-    W: float,
-    F: float,
-    M: float,
-    baseline: pd.Series,
-) -> tuple[pd.Series, pd.Series, pd.Series, float, pd.Series]:
-    R = 1 - (B + W + F + M) # need R calculated here for uncertainty analysis
-    
-
-    if(R < 0):
-        R = 0
-    mu_a = ( 
-    (B * S * exp.Bosschaart_2014_interp_oxy_ser)
-    + (B * (1-S) * exp.Bosschaart_2014_interp_deoxy_ser)
-    + (W * exp.Fewell_2019_interp_ser) 
-    + (F * exp.Veen_Anderson_interp_ser) 
-    + (M * exp.Jacques_1998_interp_ser)
-    + (R * baseline) # baseline tissue absorption
-    ).loc[600:1700]
-
-    # dermis scattering
-    mu_red_s = exp.Salomatina_dermis_mu_red_s.loc[600:1700]
-
-    mu_s = mu_red_s / (1 - g.loc[600:1700])
+    return LayerReturn(
+        mu_a = mu_a, 
+        mu_s = mu_s,
+        g = g, 
+        n = n, 
+        mu_red_s = mu_red_s)
 
 
-    # Jacques 2013 refractive index
-    n = ((1 - W) * n_dry) + W * n_water
-    
-    return mu_a, mu_s, g, n, mu_red_s
-
-
-def sub(
-    B: float,
-    S: float,
-    W: float,
-    F: float,
-    M: float,
-    baseline: pd.Series,
-) -> tuple[pd.Series, pd.Series, pd.Series, float, pd.Series]:
-    R = 1 - (B + W + F + M) # need R calculated here for uncertainty analysis
-    
-    
-    if(R < 0):
-        R = 0
-    mu_a = ( 
-    (B * S * exp.Bosschaart_2014_interp_oxy_ser)
-    + (B * (1-S) * exp.Bosschaart_2014_interp_deoxy_ser)
-    + (W * exp.Fewell_2019_interp_ser) 
-    + (F * exp.Veen_Anderson_interp_ser) 
-    + (M * exp.Jacques_1998_interp_ser)
-    + (R * baseline) # baseline tissue absorption
-    ).loc[600:1700]
-
-    # subcutaneous scattering
-    mu_red_s = exp.Salomatina_subcutaneous_mu_red_s.loc[600:1700]
-
-    mu_s = mu_red_s / (1 - g.loc[600:1700])
-
-
-    # Jacques 2013 refractive index
-    n = ((1 - W) * n_dry) + W * n_water
-    
-    return mu_a, mu_s, g, n, mu_red_s

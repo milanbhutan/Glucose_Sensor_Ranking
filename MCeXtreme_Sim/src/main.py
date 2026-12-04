@@ -28,7 +28,6 @@ mean_path_sub_df = pd.read_csv(MCX_DIR / sim_results_DIR / "mean_metrics"/ "Metr
 
 derm_dA_dmu_s = pd.read_csv(MCX_DIR / sim_results_DIR / "mean_metrics"/ "Metric_Mean_derm_dA_dmu_s.csv", index_col = "Wavelength (nm)")
 
-
 dA_dmu_a_df = pd.read_csv(MCX_DIR / sim_results_DIR / "mean_metrics"/ "Metric_Mean_dA_dmu_a.csv", index_col = "Wavelength (nm)")
 dA_dmu_s_df = pd.read_csv(MCX_DIR / sim_results_DIR / "mean_metrics"/ "Metric_Mean_dA_dmu_s.csv", index_col = "Wavelength (nm)")
 dA_dCg_mu_a_df = pd.read_csv(MCX_DIR / sim_results_DIR / "mean_metrics"/ "Metric_Mean_dA_dCg_mu_a.csv", index_col = "Wavelength (nm)")
@@ -41,36 +40,39 @@ power_dB_df = pd.read_csv(MCX_DIR / sim_results_DIR / "mean_metrics"/ "Metric_Me
 dW = 0.05
 epi_dmu_a_dW = (
     - params.epi_mu_a_sim 
-    + calc.epi(
+    + calc.layer(
         params.epi_Jacques["blood"], 
         params.epi_Jacques["oxygen_saturation"], 
         params.epi_Jacques["water"] + dW, 
         params.epi_Jacques["fat"], 
         params.epi_Jacques["melanosome"],
         params.baseline_epi,
-    )[0]) / dW
+        "epidermis"
+    ).mu_a) / dW
 
 derm_dmu_a_dW = (
     - params.derm_mu_a_sim 
-    + calc.derm(
+    + calc.layer(
         params.derm_Jacques["blood"], 
         params.derm_Jacques["oxygen_saturation"], 
         params.derm_Jacques["water"] + dW, 
         params.derm_Jacques["fat"], 
         params.derm_Jacques["melanosome"],
         params.baseline_derm,
-    )[0]) / dW
+        "dermis"
+    ).mu_a) / dW
 
 sub_dmu_a_dW = (
     - params.sub_mu_a_sim 
-    + calc.sub(
+    + calc.layer(
         params.sub_Ganesan["blood"], 
         params.sub_Ganesan["oxygen_saturation"], 
         params.sub_Ganesan["water"] + dW, 
         params.sub_Ganesan["fat"], 
         params.sub_Ganesan["melanosome"],
         0, # No baseline applied by Lapitan 2024
-    )[0]) / dW
+        "subcutaneous"
+    ).mu_a) / dW
 
 # chain rule: dA/dW = dA/dmu_a * dmu_a/dW
 epi_dmu_a_dW = epi_dmu_a_dW.reindex(
@@ -104,16 +106,15 @@ B_multiplier = 1.50
 
 derm_dmu_a_dB = (
     - params.derm_mu_a_sim 
-    + calc.derm(
+    + calc.layer(
         params.derm_Jacques["blood"] * B_multiplier, 
         params.derm_Jacques["oxygen_saturation"], 
         params.derm_Jacques["water"], 
         params.derm_Jacques["fat"], 
         params.derm_Jacques["melanosome"],
         params.baseline_derm,
-    )[0]) / (0.5 * params.derm_Jacques["blood"])
-
-
+        "dermis"
+    ).mu_a) / (0.5 * params.derm_Jacques["blood"])
 
 
 # From Ge 2025: dmu_s/dB = mu_s / B
@@ -129,7 +130,6 @@ derm_dmu_a_dB = derm_dmu_a_dB.reindex(
 derm_dmu_s_dB = derm_dmu_s_dB.reindex(
     derm_dA_dmu_s.index
 )
-
 
 derm_dA_dB_dmu_a = mean_path_derm_df.mul(
     derm_dmu_a_dB,
@@ -238,28 +238,37 @@ ax_WPI[0, 1] = fig_WPI.add_subplot(gs[0:2, 1])
 ax_WPI[1, 0] = fig_WPI.add_subplot(gs[2:4, 0])
 ax_WPI[1, 1] = fig_WPI.add_subplot(gs[2:4, 1])
 
+ax_WPI[1, 2] = fig_WPI.add_subplot(gs[1:3, 2])
 
 dA_dCg_df.plot(ax = ax_WPI[0, 0])
-ax_WPI[0, 0].set_title("Glucose Sensitivity", fontsize = 18)
+ax_WPI[0, 0].set_title("Glucose Sensitivity")
 ax_WPI[0, 0].set_xlabel("")
 ax_WPI[0, 0].set_ylabel("$dA/dC_g$", fontsize = 18)
 ax_WPI[0, 0].tick_params(axis = "x", labelbottom = False)
 
-dA_dB_df.plot(ax = ax_WPI[1, 0], legend = False)
-ax_WPI[1, 0].set_title("Blood Interference", fontsize = 18)
+beta_derm_df.plot(ax = ax_WPI[1, 0], legend = False)
+ax_WPI[1, 0].set_title("Dermal Absorption Sensitivity")
 ax_WPI[1, 0].set_xlabel("Wavelength (nm)", fontsize = 18)
-ax_WPI[1, 0].set_ylabel("$dA/dB$", fontsize = 18)
+ax_WPI[1, 0].set_ylabel("Dermal Path Fraction (%)", fontsize = 18)
+
 
 power_dB_df.plot(ax = ax_WPI[0, 1], legend = False)
-ax_WPI[0, 1].set_title("Detected Optical Power", fontsize = 18)
+ax_WPI[0, 1].set_title("Detected Optical Power")
 ax_WPI[0, 1].set_xlabel("")
 ax_WPI[0, 1].set_ylabel("Power (dB)", fontsize = 18)
 ax_WPI[0, 1].tick_params(axis = "x", labelbottom = False)
 
+
 dA_dW_df.plot(ax = ax_WPI[1, 1], legend = False)
-ax_WPI[1, 1].set_title("Water Interference", fontsize = 18)
+ax_WPI[1, 1].set_title("Water Interference")
 ax_WPI[1, 1].set_xlabel("Wavelength (nm)", fontsize = 18)
 ax_WPI[1, 1].set_ylabel("$dA/dW$", fontsize = 18)
+
+
+dA_dB_df.plot(ax = ax_WPI[1, 2], legend = False)
+ax_WPI[1, 2].set_title("Blood Interference")
+ax_WPI[1, 2].set_xlabel("Wavelength (nm)", fontsize = 18)
+ax_WPI[1, 2].set_ylabel("$dA/dB$", fontsize = 18)
 
 
 
@@ -331,12 +340,14 @@ plt.yscale("log")
 plt.tick_params(axis = "both", labelsize = 18)
 plt.grid(visible = True)
 
+
 C_gmin_tot[0].plot()
-plt.title("Glucose Detection Limit With Confounders", fontsize = 18)
-plt.xlabel("Wavelength (nm)", fontsize = 18)
-plt.ylabel("$C_{g,min}$", fontsize = 18)
+plt.title("Glucose Detection Limit With Confounders", fontsize = 30)
+plt.xlabel("Wavelength (nm)", fontsize = 30)
+plt.ylabel("$C_{g,min}$", fontsize = 30)
+plt.legend(fontsize = 24)
 plt.yscale("log")
-plt.tick_params(axis = "both", labelsize = 18)
+plt.tick_params(axis = "both", labelsize = 30)
 plt.grid(visible = True)
 
 print("Glucose detection limit without confounders for various K values")

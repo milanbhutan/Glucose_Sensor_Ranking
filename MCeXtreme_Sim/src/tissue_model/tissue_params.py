@@ -259,7 +259,6 @@ vox_z = bot_sub_depth_vox
 
 
 
-
 src_x_vox = vox_x / 4
 src_y_vox = vox_y / 2
 src_z_vox = 0
@@ -307,85 +306,95 @@ ring_5_outer_rad = SDS_5_mm + 0.1
 glass_mu_a_sim, glass_mu_s_sim, glass_g_sim, glass_n_sim = [0, 0, 1, 1.4]
 
 
-epi_mu_a_sim, epi_mu_s_sim, epi_g_sim, epi_n_sim, epi_mu_s_red_sim = calc.epi(
+# Layer calculation
+epi_mu_a_sim, epi_mu_s_sim, epi_g_sim, epi_n_sim, epi_mu_s_red_sim = calc.layer(
     epi_Jacques["blood"], 
     epi_Jacques["oxygen_saturation"], 
     epi_Jacques["water"], 
     epi_Jacques["fat"], 
     epi_Jacques["melanosome"],
     baseline_epi,
+    "epidermis"
     )
 
 
-epi_mu_a_sim_Jolivot_SPT_II = calc.epi(
+epi_mu_a_sim_Jolivot_SPT_II = calc.layer(
     epi_Jolivot_SPT_II["blood"], 
     epi_Jolivot_SPT_II["oxygen_saturation"], 
     epi_Jolivot_SPT_II["water"], 
     epi_Jolivot_SPT_II["fat"], 
     epi_Jolivot_SPT_II["melanosome"],
     baseline_epi,
-    )[0]
+    "epidermis"
+    ).mu_a
 
-epi_mu_a_sim_Jolivot_SPT_III = calc.epi(
+epi_mu_a_sim_Jolivot_SPT_III = calc.layer(
     epi_Jolivot_SPT_III["blood"], 
     epi_Jolivot_SPT_III["oxygen_saturation"], 
     epi_Jolivot_SPT_III["water"], 
     epi_Jolivot_SPT_III["fat"], 
     epi_Jolivot_SPT_III["melanosome"],
     baseline_epi,
-    )[0]
+    "epidermis"
+    ).mu_a
 
-epi_mu_a_sim_Jolivot_SPT_IV = calc.epi(
+epi_mu_a_sim_Jolivot_SPT_IV = calc.layer(
     epi_Jolivot_SPT_IV["blood"], 
     epi_Jolivot_SPT_IV["oxygen_saturation"], 
     epi_Jolivot_SPT_IV["water"], 
     epi_Jolivot_SPT_IV["fat"], 
     epi_Jolivot_SPT_IV["melanosome"],
-    baseline_epi
-    )[0]
+    baseline_epi,
+    "epidermis"
+    ).mu_a
 
-epi_mu_a_sim_Jolivot_SPT_V = calc.epi(
+epi_mu_a_sim_Jolivot_SPT_V = calc.layer(
     epi_Jolivot_SPT_V["blood"], 
     epi_Jolivot_SPT_V["oxygen_saturation"], 
     epi_Jolivot_SPT_V["water"], 
     epi_Jolivot_SPT_V["fat"], 
     epi_Jolivot_SPT_V["melanosome"],
-    baseline_epi
-    )[0]
+    baseline_epi,
+    "epidermis"
+    ).mu_a
 
-epi_mu_a_sim_Jolivot_SPT_VI = calc.epi(
+epi_mu_a_sim_Jolivot_SPT_VI = calc.layer(
     epi_Jolivot_SPT_VI["blood"], 
     epi_Jolivot_SPT_VI["oxygen_saturation"], 
     epi_Jolivot_SPT_VI["water"], 
     epi_Jolivot_SPT_VI["fat"], 
     epi_Jolivot_SPT_VI["melanosome"],
-    baseline_epi
-    )[0]
+    baseline_epi,
+    "epidermis"
+    ).mu_a
 
-derm_mu_a_sim, derm_mu_s_sim, derm_g_sim, derm_n_sim, derm_mu_s_red_sim = calc.derm(
+derm_mu_a_sim, derm_mu_s_sim, derm_g_sim, derm_n_sim, derm_mu_s_red_sim = calc.layer(
     derm_Jacques["blood"], 
     derm_Jacques["oxygen_saturation"], 
     derm_Jacques["water"], 
     derm_Jacques["fat"], 
     derm_Jacques["melanosome"],
     baseline_derm,
+    "dermis"
     )
 
-Jonasson_derm_mu_a_sim = calc.derm(
+Jonasson_derm_mu_a_sim = calc.layer(
     lower_derm_Jonasson["blood"], 
     lower_derm_Jonasson["oxygen_saturation"], 
     lower_derm_Jonasson["water"], 
     lower_derm_Jonasson["fat"], 
     lower_derm_Jonasson["melanosome"],
     0, # No baseline in Jonasson 2023
-    )[0]
+    "dermis"
+    ).mu_a
 
-sub_mu_a_sim, sub_mu_s_sim, sub_g_sim, sub_n_sim, sub_mu_s_red_sim = calc.sub(
+sub_mu_a_sim, sub_mu_s_sim, sub_g_sim, sub_n_sim, sub_mu_s_red_sim = calc.layer(
     sub_Ganesan["blood"], 
     sub_Ganesan["oxygen_saturation"],
     sub_Ganesan["water"],
     sub_Ganesan["fat"],
     sub_Ganesan["melanosome"],
     0, # No baseline applied by Lapitan 2024
+    "subcutaneous"
     )
 
