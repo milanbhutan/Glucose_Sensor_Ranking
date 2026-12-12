@@ -3,30 +3,31 @@ import numpy as np
 import sys
 from pathlib import Path
 import matplotlib.pyplot as plt
-import tissue_model.tissue_params as params
+import tissue_model.tissue_params as config
+import photon_sim.sim_config as config
 
 
-Nx, Ny, Nz = params.vox_x, params.vox_y, params.vox_z
+Nx, Ny, Nz = config.vox_x, config.vox_y, config.vox_z
 
 vol = np.zeros((Nx, Ny, Nz), dtype = np.uint8)
 vol[:,
     :,
-    0 : params.bot_glass_depth_vox
+    0 : config.bot_glass_depth_vox
     ] = 1
 
 vol[:,
     :,
-    params.bot_glass_depth_vox : params.bot_epi_depth_vox
+    config.bot_glass_depth_vox : config.bot_epi_depth_vox
     ] = 2
 
 vol[:,
     :,
-    params.bot_epi_depth_vox : params.bot_derm_depth_vox
+    config.bot_epi_depth_vox : config.bot_derm_depth_vox
     ] = 3
 
 vol[:,
     :,
-    params.bot_derm_depth_vox : params.bot_sub_depth_vox
+    config.bot_derm_depth_vox : config.bot_sub_depth_vox
     ] = 4
 
 background_optic_params = [0.0, 0.0, 1.0, 1.0]
@@ -60,15 +61,15 @@ def run_simulation(
         "nphoton": photon_count, # 1e9: 57 seconds
         "vol": vol,
         "prop": prop,
-        "srcpos": [params.src_x_vox, params.src_y_vox, params.src_z_vox],
+        "srcpos": [config.src_x_vox, config.src_y_vox, config.src_z_vox],
         "srcdir": [0, 0, 1],
         "detpos": [
-            [params.det_x_vox, params.det_y_vox, params.det_z_vox, params.det_r_vox], 
+            [config.det_x_vox, config.det_y_vox, config.det_z_vox, config.det_r_vox], 
             ],
         "tstart": 0,
         "tend": 10e-9,
         "tstep": 10e-9,
-        "unitinmm": params.vox_size_mm,
+        "unitinmm": config.vox_size_mm,
         "autopilot": 1,
         "gpuid": 1,
         "issrcfrom0": 1,
@@ -85,22 +86,22 @@ def run_simulation(
     sim_out = pmcx.mcxlab(sim_config)
 
     detp = sim_out["detp"]
-    positions = np.asarray(detp["p"]) * params.vox_size_mm
-    paths = np.asarray(detp["ppath"]) * params.vox_size_mm
+    positions = np.asarray(detp["p"]) * config.vox_size_mm
+    paths = np.asarray(detp["ppath"]) * config.vox_size_mm
 
-    dx = params.src_x_mm - positions[:, 0]
-    dy = params.src_y_mm - positions[:, 1]
+    dx = config.src_x_mm - positions[:, 0]
+    dy = config.src_y_mm - positions[:, 1]
     r = np.sqrt(dx**2 + dy**2)
     weights = pmcx.detweight(detp)
     nscatter = np.asarray(detp["nscat"])
 
 
     
-    ring_1 = (r >= params.ring_1_inner_rad) & (r <= params.ring_1_outer_rad)
-    ring_2 = (r >= params.ring_2_inner_rad) & (r <= params.ring_2_outer_rad)
-    ring_3 = (r >= params.ring_3_inner_rad) & (r <= params.ring_3_outer_rad)
-    ring_4 = (r >= params.ring_4_inner_rad) & (r <= params.ring_4_outer_rad)
-    ring_5 = (r >= params.ring_5_inner_rad) & (r <= params.ring_5_outer_rad)
+    ring_1 = (r >= config.ring_1_inner_rad) & (r <= config.ring_1_outer_rad)
+    ring_2 = (r >= config.ring_2_inner_rad) & (r <= config.ring_2_outer_rad)
+    ring_3 = (r >= config.ring_3_inner_rad) & (r <= config.ring_3_outer_rad)
+    ring_4 = (r >= config.ring_4_inner_rad) & (r <= config.ring_4_outer_rad)
+    ring_5 = (r >= config.ring_5_inner_rad) & (r <= config.ring_5_outer_rad)
 
     rings = [ring_1, ring_2, ring_3, ring_4, ring_5]
     metrics = {
@@ -186,11 +187,11 @@ def run_simulation(
     # axes_flux[0].set_title("Fluence Map")
     # axes_flux[0].set_xlabel("x-axis (voxels)")
     # axes_flux[0].set_ylabel("z-axis (voxels)")
-    # axes_flux[0].axhline(params.bot_epi_depth_vox, linestyle = "--", color = "black")
-    # axes_flux[0].axhline(params.bot_derm_depth_vox, linestyle = "--", color = "black")
-    # axes_flux[0].text(1, params.bot_epi_depth_vox / 2, "epidermis")
-    # axes_flux[0].text(1, params.bot_derm_depth_vox / 2, "dermis")
-    # axes_flux[0].text(1, params.bot_sub_depth_vox / 2, "subcutaneous")
+    # axes_flux[0].axhline(config.bot_epi_depth_vox, linestyle = "--", color = "black")
+    # axes_flux[0].axhline(config.bot_derm_depth_vox, linestyle = "--", color = "black")
+    # axes_flux[0].text(1, config.bot_epi_depth_vox / 2, "epidermis")
+    # axes_flux[0].text(1, config.bot_derm_depth_vox / 2, "dermis")
+    # axes_flux[0].text(1, config.bot_sub_depth_vox / 2, "subcutaneous")
     # axes_flux[0].arrow(sim_config["srcpos"][0], sim_config["srcpos"][2] - 1, 0, 2, head_width = 1, head_length = 1, color = "red", label = "source")
     # axes_flux[0].arrow(sim_config["detpos"][0][0], sim_config["detpos"][0][2] - 1, 0, 2, head_width = 1, head_length = 1, color = "blue", label = "detector" )
 

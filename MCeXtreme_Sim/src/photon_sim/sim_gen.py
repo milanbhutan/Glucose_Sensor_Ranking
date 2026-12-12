@@ -6,6 +6,7 @@ from paths import MCX_DIR
 from paths import sim_results_DIR
 import tissue_model.tissue_params as params
 import photon_sim.monte_carlo as mc
+import tissue_model.glucose_effects as gluc
 
 
 mean_metrics_path = MCX_DIR / sim_results_DIR / "mean_metrics"
@@ -16,47 +17,25 @@ error_metrics_path.mkdir(parents = True, exist_ok = True)
 
 wavelength_range = range(600, 1701, 10)
 batches = 5
-sds = ["SDS_0.5mm", 
-       "SDS_0.8mm", 
-       "SDS_1.1mm", 
-       "SDS_1.4mm", 
+sds = [ 
        "SDS_1.7mm", 
        "SDS_2.0mm", 
        "SDS_2.3mm", 
        "SDS_2.6mm", 
        "SDS_2.9mm",
-       "SDS_3.2mm",
-       "SDS_3.5mm"]
+]
 
-# Glucose Effects
-dmu_s_dCg = -0.0029
-
-df_dmu_a_dCg_600_999 = (
-    pd.read_csv(MCX_DIR / "Glucose_Absorption_Data" / "haque2021_linear_glucose_absorption_600_999nm.csv")
-    .set_index("wavelength_nm")
-    .sort_index()
-)
-
-df_dmu_a_dCg_1000_1700 = (
-    pd.read_csv(MCX_DIR / "Glucose_Absorption_Data" / "ge2024_dmu_a_dCg.csv")
-    .set_index("wavelength_nm")
-    .sort_index()
-)
-
-df_dmu_a_dCg = pd.concat([df_dmu_a_dCg_600_999, df_dmu_a_dCg_1000_1700])
-
-dmu_a_dCg = df_dmu_a_dCg.loc[:, "dmu_a_dCg_mm_inv_per_mmol_L"]
-
-
-
-plt.figure()
-plt.plot(df_dmu_a_dCg)
-plt.title("$d\mu_a/dC_g$ from Haque 2021 (600 - 999nm)\nand Ge 2024 (1000 - 1700nm)", fontsize = 18)
-plt.xlabel("Wavelength (nm)", fontsize = 18)
-plt.xticks(fontsize = 18)
-plt.ylabel("$d\mu_a/dC_g$", fontsize = 18)
-plt.yticks(fontsize = 18)
-
+# sds = ["SDS_0.5mm", 
+#        "SDS_0.8mm", 
+#        "SDS_1.1mm", 
+#        "SDS_1.4mm", 
+#        "SDS_1.7mm", 
+#        "SDS_2.0mm", 
+#        "SDS_2.3mm", 
+#        "SDS_2.6mm", 
+#        "SDS_2.9mm",
+#        "SDS_3.2mm",
+#        "SDS_3.5mm"]
 
 
 batch_metrics = {
@@ -211,16 +190,16 @@ for batch in range(batches):
             )
 
         dA_dCg_mu_a.loc[sim_wavelength_nm] = (
-            baseline["mean_path"]["derm_mean_path"] * dmu_a_dCg.loc[sim_wavelength_nm]
+            baseline["mean_path"]["derm_mean_path"] * gluc.dmu_a_dCg.loc[sim_wavelength_nm]
             +
-            baseline["mean_path"]["sub_mean_path"] * dmu_a_dCg.loc[sim_wavelength_nm]
-            #(base_dmu_a["absorbance"] - baseline["absorbance"]) * dmu_a_dCg.loc[sim_wavelength_nm]
+            baseline["mean_path"]["sub_mean_path"] * gluc.dmu_a_dCg.loc[sim_wavelength_nm]
+            #(base_dmu_a["absorbance"] - baseline["absorbance"]) * gluc.dmu_a_dCg.loc[sim_wavelength_nm]
             )
 
         dA_dCg_mu_s.loc[sim_wavelength_nm] = (
-            baseline["dA_dmu_s"]["derm_dA_dmu_s"] * dmu_s_dCg * params.derm_mu_s_sim[sim_wavelength_nm]
+            baseline["dA_dmu_s"]["derm_dA_dmu_s"] * gluc.dmu_s_dCg * params.derm_mu_s_sim[sim_wavelength_nm]
             +
-            baseline["dA_dmu_s"]["sub_dA_dmu_s"] * dmu_s_dCg * params.sub_mu_s_sim[sim_wavelength_nm]
+            baseline["dA_dmu_s"]["sub_dA_dmu_s"] * gluc.dmu_s_dCg * params.sub_mu_s_sim[sim_wavelength_nm]
             #(base_dmu_s["absorbance"] - baseline["absorbance"]) * dmu_s_dCg * params.derm_mu_s_sim[sim_wavelength_nm] 
 
             )
