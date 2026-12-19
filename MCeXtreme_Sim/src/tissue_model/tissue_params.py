@@ -10,6 +10,12 @@ norm_wavelength_nm = pd.Series(data = norm_wavelength_nm_np, index = norm_wavele
 baseline_epi = (8.53 * np.exp(-(norm_wavelength_nm - 154)/66.2) + 0.0244)
 baseline_derm = 7.84 * 10**7 * norm_wavelength_nm ** -3.255
 baseline_sub = (1.682 * np.exp(-(norm_wavelength_nm - 400)/80.5) + 0.0244)
+baseline_zero = pd.Series(
+    0.0,
+    index=exp.norm_wavelength_nm.loc[
+        exp.wavelength_bound_1:exp.wavelength_bound_4
+    ].index
+)
 
 
 derm_params = [
@@ -318,7 +324,7 @@ Jonasson_derm_mu_a_sim = calc.layer(
     lower_derm_Jonasson["water"], 
     lower_derm_Jonasson["fat"], 
     lower_derm_Jonasson["melanosome"],
-    0, # No baseline in Jonasson 2023
+    baseline_zero, # No baseline in Jonasson 2023
     "dermis"
     ).mu_a
 
@@ -328,7 +334,7 @@ sub_mu_a_sim, sub_mu_s_sim, sub_g_sim, sub_n_sim, sub_mu_s_red_sim = calc.layer(
     sub_Ganesan["water"],
     sub_Ganesan["fat"],
     sub_Ganesan["melanosome"],
-    0, # No baseline applied by Lapitan 2024
+    baseline_zero, # No baseline applied by Lapitan 2024
     "subcutaneous"
     )
 

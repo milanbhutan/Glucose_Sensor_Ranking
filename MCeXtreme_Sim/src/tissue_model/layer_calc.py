@@ -50,9 +50,14 @@ def layer(
     baseline: pd.Series,
     layer: LayerName,
 ) -> LayerReturn:
+
+    if not (baseline >= 0).all():
+        raise ValueError("Negative baseline absorption coefficient detected.")
+    if not all(0 <= x <= 1 for x in (B, W, F, M, S)):
+        raise ValueError("Tissue fractions and oxygen saturation must be between 0 and 1. Check tissue_model.layer_calc.py.")
     R = 1 - (B + W + F + M) # need R calculated here for uncertainty analysis
-    if(R < 0):
-        raise ValueError("Total tissue volume fraction exceeds 1. Check tissue_model.layer_calc.py.")
+    if not(0 <= R <= 1):
+        raise ValueError("Residual tissue volume fraction must be between 0 and 1. Check tissue_model.layer_calc.py.")
     mu_a = ( 
     (B * S * exp.Bosschaart_2014_interp_oxy_ser)
     + (B * (1-S) * exp.Bosschaart_2014_interp_deoxy_ser)
@@ -71,21 +76,24 @@ def layer(
         case "subcutaneous":
             mu_red_s = exp.Salomatina_subcutaneous_mu_red_s.loc[600:1700]
 
+    if not ((g < 1) & (g > -1)).all():
+        raise ValueError("Anisotropy factor must satisfy -1 < g < 1. Check tissue_model.layer_calc.py.")
+    if not (mu_red_s >= 0).all():
+        raise ValueError("Negative reduced scattering coefficient detected. Check tissue_model.layer_calc.py.")
     mu_s = mu_red_s / (1 - g.loc[600:1700])
+
 
     # Jacques 2013 refractive index
     n = ((1 - W) * n_dry) + W * n_water
     
     if not (mu_a>=0).all():
         raise ValueError("Negative absorption coefficient detected. Check tissue_model.layer_calc.py.")
+    if not np.isfinite(mu_a).all():
+        raise ValueError("Non-finite absorption coefficient detected. Check tissue_model.layer_calc.py.")
     if not (mu_s>=0).all():
         raise ValueError("Negative scattering coefficient detected. Check tissue_model.layer_calc.py.")
-    if not ((g<=1) & (g>=-1)).all():
-        raise ValueError("Anisotrophy magnitude greater than 1. Check tissue_model.layer_calc.py.")
     if not (n>=1):
         raise ValueError("Refractive index less than 1. Check tissue_model.layer_calc.py.")
-    if not (mu_red_s >= 0).all():
-        raise ValueError("Negative reduced scattering coefficient detected.")
    
     return LayerReturn(
         mu_a = mu_a, 

@@ -38,7 +38,7 @@ for i in range(realizations):
             W = 0, 
             F = 0, 
             M = 0,
-            baseline = 0,
+            baseline = params.baseline_zero,
             layer = "dermis" 
         ).mu_a
         )
@@ -56,7 +56,7 @@ for i in range(realizations):
                 W = sub_water, 
                 F = sub_fat, 
                 M = 0,
-                baseline = 0,
+                baseline = params.baseline_zero,
                 layer = "subcutaneous"
         ).mu_a
         )

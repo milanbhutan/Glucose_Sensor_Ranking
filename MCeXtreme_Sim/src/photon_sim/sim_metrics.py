@@ -54,7 +54,7 @@ sub_dmu_a_dW = (
         params.sub_Ganesan["water"] + dW, 
         params.sub_Ganesan["fat"], 
         params.sub_Ganesan["melanosome"],
-        0, # No baseline applied by Lapitan 2024
+        params.baseline_zero, # No baseline applied by Lapitan 2024
         "subcutaneous"
     ).mu_a) / dW
 
