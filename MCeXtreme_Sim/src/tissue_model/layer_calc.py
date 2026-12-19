@@ -52,7 +52,7 @@ def layer(
 ) -> LayerReturn:
     R = 1 - (B + W + F + M) # need R calculated here for uncertainty analysis
     if(R < 0):
-        R = 0
+        raise ValueError("Total tissue volume fraction exceeds 1. Check tissue_model.layer_calc.py.")
     mu_a = ( 
     (B * S * exp.Bosschaart_2014_interp_oxy_ser)
     + (B * (1-S) * exp.Bosschaart_2014_interp_deoxy_ser)
@@ -76,6 +76,17 @@ def layer(
     # Jacques 2013 refractive index
     n = ((1 - W) * n_dry) + W * n_water
     
+    if not (mu_a>=0).all():
+        raise ValueError("Negative absorption coefficient detected. Check tissue_model.layer_calc.py.")
+    if not (mu_s>=0).all():
+        raise ValueError("Negative scattering coefficient detected. Check tissue_model.layer_calc.py.")
+    if not ((g<=1) & (g>=-1)).all():
+        raise ValueError("Anisotrophy magnitude greater than 1. Check tissue_model.layer_calc.py.")
+    if not (n>=1):
+        raise ValueError("Refractive index less than 1. Check tissue_model.layer_calc.py.")
+    if not (mu_red_s >= 0).all():
+        raise ValueError("Negative reduced scattering coefficient detected.")
+   
     return LayerReturn(
         mu_a = mu_a, 
         mu_s = mu_s,
