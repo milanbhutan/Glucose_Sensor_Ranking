@@ -19,8 +19,6 @@ i_thermal = np.sqrt(4 * hardware.kB * hardware.T * hardware.bandwidth / hardware
 i_dark = np.sqrt(2 * hardware.q * hardware.I_dark * hardware.bandwidth)
 i_shot = np.sqrt(2 * hardware.q * I_det * hardware.bandwidth)
 
-E_blood = (metrics.dA_dB_df * 0.001) / metrics.dA_dCg_df
-E_water = (metrics.dA_dW_df * 0.01) / metrics.dA_dCg_df
 
 #For different values of LED flucuations
 C_gmin = []
@@ -36,7 +34,7 @@ for k in hardware.k_fluc:
     C_gmin.append(1 / (abs(metrics.dA_dCg_df) * SNR))
 
     # Glucose Detection Limit w/ confouders
-    C_gmin_tot.append(np.sqrt(C_gmin[-1]**2 + E_water**2 + E_blood**2))
+    C_gmin_tot.append(np.sqrt(C_gmin[-1]**2 + metrics.E_water**2 + metrics.E_blood**2))
 
 ## ============== PLOTTING ==============
 if __name__ == "__main__":

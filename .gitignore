@@ -7,6 +7,4 @@ __pycache__/
 .ruff_cache/
 .coverage
 htmlcov/
-
-graphical_abstract.py
-graphical_abstract.pdf
+**/checkpoints/

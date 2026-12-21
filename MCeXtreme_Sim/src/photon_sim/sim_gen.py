@@ -6,6 +6,7 @@ from paths import MCX_DIR
 from paths import sim_results_DIR
 import tissue_model.tissue_params as params
 import photon_sim.monte_carlo as mc
+import photon_sim.sim_config as config
 import tissue_model.glucose_effects as gluc
 
 
@@ -15,27 +16,12 @@ mean_metrics_path.mkdir(parents = True, exist_ok = True)
 error_metrics_path = MCX_DIR / sim_results_DIR / "error_metrics"
 error_metrics_path.mkdir(parents = True, exist_ok = True)
 
+checkpoint_dir = MCX_DIR / sim_results_DIR / "checkpoints"
+checkpoint_dir.mkdir(parents=True, exist_ok=True)
+
 wavelength_range = range(600, 1701, 10)
 batches = 5
-sds = [ 
-       "SDS_1.7mm", 
-       "SDS_2.0mm", 
-       "SDS_2.3mm", 
-       "SDS_2.6mm", 
-       "SDS_2.9mm",
-]
-
-# sds = ["SDS_0.5mm", 
-#        "SDS_0.8mm", 
-#        "SDS_1.1mm", 
-#        "SDS_1.4mm", 
-#        "SDS_1.7mm", 
-#        "SDS_2.0mm", 
-#        "SDS_2.3mm", 
-#        "SDS_2.6mm", 
-#        "SDS_2.9mm",
-#        "SDS_3.2mm",
-#        "SDS_3.5mm"]
+sds = config.sds_mm.keys()
 
 
 batch_metrics = {
@@ -144,7 +130,41 @@ for batch in range(batches):
         index = wavelength_range,
         columns = sds
     )
+    # Map metric names to the existing DataFrames for this batch.
+    batch_dfs = {
+        "dA_dCg_total": dA_dCg_total,
+        "dA_dmu_a": dA_dmu_a,
+        "dA_dmu_s": dA_dmu_s,
+        "dA_dCg_mu_a": dA_dCg_mu_a,
+        "dA_dCg_mu_s": dA_dCg_mu_s,
+        "mean_path_epi": mean_path_epi,
+        "mean_path_derm": mean_path_derm,
+        "mean_path_sub": mean_path_sub,
+        "epi_dA_dmu_s": epi_dA_dmu_s,
+        "derm_dA_dmu_s": derm_dA_dmu_s,
+        "sub_dA_dmu_s": sub_dA_dmu_s,
+        "beta_epi": beta_epi,
+        "beta_derm": beta_derm,
+        "beta_sub": beta_sub,
+        "power_dB": power_dB,
+    }
+
     for sim_wavelength_nm in wavelength_range:
+        checkpoint = checkpoint_dir / f"batch_{batch}_wl_{sim_wavelength_nm}.npz"
+
+        # Restore completed work before deciding to skip the simulation.
+        if checkpoint.exists():
+            with np.load(checkpoint, allow_pickle=False) as saved:
+                if set(saved.files) != set(batch_dfs):
+                    raise ValueError(f"Unexpected metrics in {checkpoint}")
+                for name, df in batch_dfs.items():
+                    row = saved[name]
+                    if row.shape != (len(sds),):
+                        raise ValueError(f"Unexpected detector count in {checkpoint}: {name}")
+                    df.loc[sim_wavelength_nm] = row
+            print(f"Restored {sim_wavelength_nm} nm in batch {batch}")
+            continue
+
         print(f"Simulating {sim_wavelength_nm} nm in batch {batch}")
         #Following Ge 2024 procedure for computing dA/dCg
         baseline = mc.run_simulation(
@@ -221,6 +241,17 @@ for batch in range(batches):
         beta_sub.loc[sim_wavelength_nm] = baseline["sensitivity"]["sub_sensitivity"]
 
         power_dB.loc[sim_wavelength_nm] = baseline["power_dB"]
+
+        # Save all metrics for this wavelength only after they are computed.
+        rows = {
+            name: df.loc[sim_wavelength_nm].to_numpy()
+            for name, df in batch_dfs.items()
+        }
+        temp_checkpoint = checkpoint.with_suffix(".tmp")
+        # Passing an open file avoids NumPy appending an extra .npz suffix.
+        with temp_checkpoint.open("wb") as f:
+            np.savez(f, **rows)
+        temp_checkpoint.replace(checkpoint)
         
 
     #Add wavelength sweep results as a batch entry

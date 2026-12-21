@@ -55,10 +55,9 @@ def run_simulation(
         sub_optic_params
     ]
 
-    photon_count = 1e8
 
-    sim_config = {
-        "nphoton": photon_count, # 1e9: 57 seconds
+    sim_config_MCX = {
+        "nphoton": config.photon_count, # 1e9: 57 seconds
         "vol": vol,
         "prop": prop,
         "srcpos": [config.src_x_vox, config.src_y_vox, config.src_z_vox],
@@ -76,14 +75,14 @@ def run_simulation(
         "issavedet": 1,
         "issaveseed": 0,
         "issave2pt": 0,
-        "maxdetphoton": photon_count,
+        "maxdetphoton": config.photon_count,
         "seed": -1,
         "savedetflag" : "dspx"
     }
 
 
     # Run simulation
-    sim_out = pmcx.mcxlab(sim_config)
+    sim_out = pmcx.mcxlab(sim_config_MCX)
 
     detp = sim_out["detp"]
     positions = np.asarray(detp["p"]) * config.vox_size_mm
@@ -95,44 +94,42 @@ def run_simulation(
     weights = pmcx.detweight(detp)
     nscatter = np.asarray(detp["nscat"])
 
+    rings = [
+        (r >= inner) & (r <= outer) 
+        for (inner, outer) in zip(config.ring_inner_rad, config.ring_outer_rad)
+    ]
+    num_rings = len(rings)
 
-    
-    ring_1 = (r >= config.ring_1_inner_rad) & (r <= config.ring_1_outer_rad)
-    ring_2 = (r >= config.ring_2_inner_rad) & (r <= config.ring_2_outer_rad)
-    ring_3 = (r >= config.ring_3_inner_rad) & (r <= config.ring_3_outer_rad)
-    ring_4 = (r >= config.ring_4_inner_rad) & (r <= config.ring_4_outer_rad)
-    ring_5 = (r >= config.ring_5_inner_rad) & (r <= config.ring_5_outer_rad)
-
-    rings = [ring_1, ring_2, ring_3, ring_4, ring_5]
     metrics = {
-        "absorbance": np.zeros(5),
+        "absorbance": np.zeros(num_rings),
         "mean_path": 
             {
-                "epi_mean_path": np.zeros(5),
-                "derm_mean_path": np.zeros(5),
-                "sub_mean_path": np.zeros(5),
+                "epi_mean_path": np.zeros(num_rings),
+                "derm_mean_path": np.zeros(num_rings),
+                "sub_mean_path": np.zeros(num_rings),
             },
         "dA_dmu_s":
             {
-                "epi_dA_dmu_s": np.zeros(5),
-                "derm_dA_dmu_s": np.zeros(5),
-                "sub_dA_dmu_s": np.zeros(5),
+                "epi_dA_dmu_s": np.zeros(num_rings),
+                "derm_dA_dmu_s": np.zeros(num_rings),
+                "sub_dA_dmu_s": np.zeros(num_rings),
             },
         "sensitivity": 
             {
-                "epi_sensitivity": np.zeros(5),
-                "derm_sensitivity": np.zeros(5),
-                "sub_sensitivity": np.zeros(5),
+                "epi_sensitivity": np.zeros(num_rings),
+                "derm_sensitivity": np.zeros(num_rings),
+                "sub_sensitivity": np.zeros(num_rings),
             },
-        "power_dB": np.zeros(5)
+        "power_dB": np.zeros(num_rings)
     }
 
     SDS_idx = 0
     for ring in rings:
-        R = weights[ring].sum() / sim_config["nphoton"]
+        R = weights[ring].sum() / sim_config_MCX["nphoton"]
         power_dB = 10 * np.log10(R)
         A = -np.log(R)
 
+        # From Yao 2018
         epi_mean_path = (weights[ring] * paths[ring, 1]).sum() / weights[ring].sum()
         derm_mean_path = (weights[ring] * paths[ring, 2]).sum() / weights[ring].sum()
         sub_mean_path = (weights[ring] * paths[ring, 3]).sum() / weights[ring].sum()
@@ -163,80 +160,5 @@ def run_simulation(
 
 
         SDS_idx += 1
-
-
-
-    # replay_config = sim_config.copy()
-    # replay_config["outputtype"] = "jacobian"
-    # replay_config["detphotons"] = sim_out["detp"]
-    # replay_config["seed"] = sim_out["seeds"]
-
-    # replay_out = pmcx.run(replay_config)
-
-    # jacobian_PMDF = replay_out["flux"]
-
-
-
-    # flux = sim_out["flux"]
-
-    # fig_flux, axes_flux = plt.subplots(1, 2, layout = "constrained")
-
-    # # select one time gate
-    # flux_1 = flux[:, :, :, 0]
-    # flux_1_yslice = flux_1[:, 30, :]
-    # axes_flux[0].set_title("Fluence Map")
-    # axes_flux[0].set_xlabel("x-axis (voxels)")
-    # axes_flux[0].set_ylabel("z-axis (voxels)")
-    # axes_flux[0].axhline(config.bot_epi_depth_vox, linestyle = "--", color = "black")
-    # axes_flux[0].axhline(config.bot_derm_depth_vox, linestyle = "--", color = "black")
-    # axes_flux[0].text(1, config.bot_epi_depth_vox / 2, "epidermis")
-    # axes_flux[0].text(1, config.bot_derm_depth_vox / 2, "dermis")
-    # axes_flux[0].text(1, config.bot_sub_depth_vox / 2, "subcutaneous")
-    # axes_flux[0].arrow(sim_config["srcpos"][0], sim_config["srcpos"][2] - 1, 0, 2, head_width = 1, head_length = 1, color = "red", label = "source")
-    # axes_flux[0].arrow(sim_config["detpos"][0][0], sim_config["detpos"][0][2] - 1, 0, 2, head_width = 1, head_length = 1, color = "blue", label = "detector" )
-
-    # axes_flux[0].legend()
-    # axes_flux[0].imshow(np.log10(np.abs(flux_1_yslice.T) + 1e-20))
-
-    # jacobian_1 = np.sum(jacobian_PMDF, axis = 3)
-    # jacobian_1_slice = jacobian_1[:, 30, :]
-    # axes_flux[1].set_title("Spatial Absorption Sensitivity")
-    # axes_flux[1].set_xlabel("x-axis (voxels)")
-    # axes_flux[1].set_ylabel("z-axis (voxels)")
-    # axes_flux[1].axhline(3, linestyle = "--", color = "black")
-    # axes_flux[1].axhline(13, linestyle = "--", color = "black")
-    # axes_flux[1].text(1, 1.5, "epidermis")
-    # axes_flux[1].text(1, 8, "dermis")
-    # axes_flux[1].text(1, 30, "subcutaneous")
-    # axes_flux[1].arrow(sim_config["srcpos"][0], sim_config["srcpos"][2] - 1, 0, 2, head_width = 1, head_length = 1, color = "red", label = "source")
-    # axes_flux[1].arrow(sim_config["detpos"][0][0], sim_config["detpos"][0][2] - 1, 0, 2, head_width = 1, head_length = 1, color = "blue", label = "detector" )
-
-    # axes_flux[1].legend()
-    # image = axes_flux[1].imshow(np.log10(np.abs(jacobian_1_slice.T) + 1e-20))
-
-    # # fig_flux.colorbar(
-    # #     image,
-    # #     ax = axes_flux[0],
-    # # )
-
-    # fig_flux.colorbar(
-    #     image,
-    #     ax = axes_flux[1],
-    # )
-
-    # PMDF = np.sum(jacobian_PMDF, axis = 3)
-    # PMDF_epi = np.sum(PMDF[vol == 1])
-    # PMDF_derm = np.sum(PMDF[vol == 2])
-    # PMDF_sub = np.sum(PMDF[vol == 3])
-
-    # PMDF_total = PMDF_epi + PMDF_derm + PMDF_sub
-
-    # PMDF_epi_per = 100 * (PMDF_epi / PMDF_total)
-    # PMDF_derm_per = 100 * (PMDF_derm / PMDF_total)
-    # PMDF_sub_per = 100 * (PMDF_sub / PMDF_total)
-
-    # print(f"ES(%): {PMDF_epi_per:.2f} %")
-    # print(f"DS(%): {PMDF_derm_per:.2f} %")
-    # print(f"SS(%): {PMDF_sub_per:.2f} %")
 
     return metrics

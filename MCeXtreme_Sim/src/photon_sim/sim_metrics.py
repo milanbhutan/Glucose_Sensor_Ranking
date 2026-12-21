@@ -124,6 +124,10 @@ derm_dA_dB_dmu_s = derm_dA_dmu_s.mul(
 
 dA_dB_df = derm_dA_dB_dmu_a + derm_dA_dB_dmu_s
 
+# Glucose equivalent detection error
+E_blood = (dA_dB_df * 0.001) / dA_dCg_df
+E_water = (dA_dW_df * 0.01) / dA_dCg_df
+
 ## ============== PLOTTING ==============
 if __name__ == "__main__":
     fig_gluc = plt.figure(layout="constrained")

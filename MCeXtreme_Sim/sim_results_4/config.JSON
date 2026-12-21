@@ -1,0 +1,9 @@
+{
+    "photon count" : 1e7,
+    "batch size" : 5,
+    "glucose effect" : ["dermis", "subcutaneous"],
+    "wavelength range": [600, 1700, 10],
+    "absorption model": "Constituent-Based",
+    "scattering model": "Salomatina 2006",
+    "notes": "Added more SDS"
+}

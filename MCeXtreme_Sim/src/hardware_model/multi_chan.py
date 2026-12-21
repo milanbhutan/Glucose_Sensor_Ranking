@@ -26,8 +26,6 @@ wavelength_sets = [
 ]
 
 sds = "SDS_1.7mm"
-sds = "SDS_2.0mm"
-sds = "SDS_2.3mm"
 
 for wavelengths in wavelength_sets:
 
