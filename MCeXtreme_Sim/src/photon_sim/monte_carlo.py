@@ -30,7 +30,7 @@ vol[:,
     config.bot_derm_depth_vox : config.bot_sub_depth_vox
     ] = 4
 
-background_optic_params = [0.0, 0.0, 1.0, 1.0]
+
 
 
 def run_simulation(
@@ -44,7 +44,8 @@ def run_simulation(
     # =========================================
 
     # Format: [mu_a, mu_s, g, n]
-
+    
+    background_optic_params = [0.0, 0.0, 1.0, config.background_n]
 
     # Define simulation values
     prop = [
@@ -104,9 +105,11 @@ def run_simulation(
         "absorbance": np.zeros(num_rings),
         "mean_path": 
             {
+                "glass_mean_path": np.zeros(num_rings),
                 "epi_mean_path": np.zeros(num_rings),
                 "derm_mean_path": np.zeros(num_rings),
                 "sub_mean_path": np.zeros(num_rings),
+                "total_mean_path": np.zeros(num_rings),
             },
         "dA_dmu_s":
             {
@@ -116,6 +119,7 @@ def run_simulation(
             },
         "sensitivity": 
             {
+                "glass_sensitivity": np.zeros(num_rings),
                 "epi_sensitivity": np.zeros(num_rings),
                 "derm_sensitivity": np.zeros(num_rings),
                 "sub_sensitivity": np.zeros(num_rings),
@@ -130,15 +134,18 @@ def run_simulation(
         A = -np.log(R)
 
         # From Yao 2018
+        glass_mean_path = (weights[ring] * paths[ring, 0]).sum() / weights[ring].sum()
         epi_mean_path = (weights[ring] * paths[ring, 1]).sum() / weights[ring].sum()
         derm_mean_path = (weights[ring] * paths[ring, 2]).sum() / weights[ring].sum()
         sub_mean_path = (weights[ring] * paths[ring, 3]).sum() / weights[ring].sum()
-        total_path = epi_mean_path + derm_mean_path + sub_mean_path
+        
+        total_path = glass_mean_path + epi_mean_path + derm_mean_path + sub_mean_path
 
         epi_dA_dmu_s = epi_mean_path - ((weights[ring] * nscatter[ring, 1]).sum() / weights[ring].sum()) / epi_optic_params[1]
         derm_dA_dmu_s = derm_mean_path - ((weights[ring] * nscatter[ring, 2]).sum() / weights[ring].sum()) / derm_optic_params[1]
         sub_dA_dmu_s = sub_mean_path - ((weights[ring] * nscatter[ring, 3]).sum() / weights[ring].sum()) / sub_optic_params[1]
 
+        glass_sensitivity = glass_mean_path / total_path
         epi_sensitivity = epi_mean_path / total_path
         derm_sensitivity = derm_mean_path / total_path
         sub_sensitivity = sub_mean_path / total_path
@@ -146,14 +153,17 @@ def run_simulation(
         metrics["absorbance"][SDS_idx] = A
         metrics["power_dB"][SDS_idx] = power_dB
 
+        metrics["mean_path"]["glass_mean_path"][SDS_idx] = glass_mean_path
         metrics["mean_path"]["epi_mean_path"][SDS_idx] = epi_mean_path
         metrics["mean_path"]["derm_mean_path"][SDS_idx] = derm_mean_path
         metrics["mean_path"]["sub_mean_path"][SDS_idx] = sub_mean_path
+        metrics["mean_path"]["total_mean_path"][SDS_idx] = total_path
 
         metrics["dA_dmu_s"]["epi_dA_dmu_s"][SDS_idx] = epi_dA_dmu_s
         metrics["dA_dmu_s"]["derm_dA_dmu_s"][SDS_idx] = derm_dA_dmu_s
         metrics["dA_dmu_s"]["sub_dA_dmu_s"][SDS_idx] = sub_dA_dmu_s
 
+        metrics["sensitivity"]["glass_sensitivity"][SDS_idx] = glass_sensitivity
         metrics["sensitivity"]["epi_sensitivity"][SDS_idx] = epi_sensitivity
         metrics["sensitivity"]["derm_sensitivity"][SDS_idx] = derm_sensitivity
         metrics["sensitivity"]["sub_sensitivity"][SDS_idx] = sub_sensitivity

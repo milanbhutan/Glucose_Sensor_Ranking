@@ -14,7 +14,9 @@ sds_mm = {
     "SDS_4.1mm": 4.1,
 }
 
-photon_count = 1e5
+photon_count = 1e6
+
+background_n = 1.4
 
 glass_thickness_mm = 0.2
 epi_thickness_mm = 0.1     
