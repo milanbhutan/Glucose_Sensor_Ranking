@@ -11,15 +11,17 @@ import photon_sim.sim_config as config
 import tissue_model.glucose_effects as gluc
 
 
-comparison_DIR = Path(__file__).resolve().parent
+validation_DIR = Path(__file__).resolve().parent
 
-for i in [6]: #change to range(2, 9)
+config.background_n = 1.4  # Fixed for every photon count (Case B).
+
+for i in range(2, 9):
     # Convergence test
     config.photon_count = 10**i
     print(config.photon_count)
     results_DIR = (
-        comparison_DIR
-        / "comparison_results"
+        validation_DIR
+        / "convergence_results"
         / f"photons_{int(config.photon_count)}"
     )
 
@@ -58,12 +60,6 @@ for i in [6]: #change to range(2, 9)
     ]
 
     batch_metrics = {
-        # Ge 2024 method
-        "dA_dmu_a_Ge": [None] * batches,
-        "dA_dmu_s_Ge": [None] * batches,
-        "dA_dCg_mu_a_Ge": [None] * batches,
-        "dA_dCg_mu_s_Ge": [None] * batches,
-        "dA_dCg_total_Ge": [None] * batches,
 
         # Yao 2018 method
         "dA_dmu_a_Yao": [None] * batches,
@@ -73,12 +69,15 @@ for i in [6]: #change to range(2, 9)
         "dA_dCg_total_Yao": [None] * batches,
 
 
+        "mean_path_glass": [None] * batches,
         "mean_path_epi": [None] * batches,
         "mean_path_derm": [None] * batches,
+        "mean_path_total": [None] * batches,
         "mean_path_sub": [None] * batches,
         "epi_dA_dmu_s": [None] * batches,
         "derm_dA_dmu_s": [None] * batches,
         "sub_dA_dmu_s": [None] * batches,
+        "beta_glass": [None] * batches,
         "beta_epi": [None] * batches,
         "beta_derm": [None] * batches,
         "beta_sub": [None] * batches,
@@ -91,33 +90,6 @@ for i in [6]: #change to range(2, 9)
 
     for batch in range(batches):
         # Create dataframes for one batch
-        # Ge 2024
-        dA_dCg_total_Ge = pd.DataFrame(
-            np.nan,
-            index = wavelength_range,
-            columns = sds
-        )
-        dA_dmu_a_Ge = pd.DataFrame(
-            np.nan,
-            index = wavelength_range,
-            columns = sds
-        )
-        dA_dmu_s_Ge = pd.DataFrame(
-            np.nan,
-            index = wavelength_range,
-            columns = sds
-        )
-        dA_dCg_mu_a_Ge = pd.DataFrame(
-            np.nan,
-            index = wavelength_range,
-            columns = sds
-        )
-        dA_dCg_mu_s_Ge = pd.DataFrame(
-            np.nan,
-            index = wavelength_range,
-            columns = sds
-        )
-
         #Yao 2018
         dA_dCg_total_Yao = pd.DataFrame(
             np.nan,
@@ -146,12 +118,22 @@ for i in [6]: #change to range(2, 9)
         )
 
 
+        mean_path_glass = pd.DataFrame(
+            np.nan,
+            index = wavelength_range,
+            columns = sds
+        )
         mean_path_epi = pd.DataFrame(
             np.nan,
             index = wavelength_range,
             columns = sds
         )
         mean_path_derm = pd.DataFrame(
+            np.nan,
+            index = wavelength_range,
+            columns = sds
+        )
+        mean_path_total = pd.DataFrame(
             np.nan,
             index = wavelength_range,
             columns = sds
@@ -180,6 +162,11 @@ for i in [6]: #change to range(2, 9)
         )
 
 
+        beta_glass = pd.DataFrame(
+            np.nan,
+            index = wavelength_range,
+            columns = sds
+        )
         beta_epi = pd.DataFrame(
             np.nan,
             index = wavelength_range,
@@ -204,25 +191,21 @@ for i in [6]: #change to range(2, 9)
         )
         # Map metric names to the existing DataFrames for this batch.
         batch_dfs = {
-            # Ge 2024 method
-            "dA_dmu_a_Ge": dA_dmu_a_Ge,
-            "dA_dmu_s_Ge": dA_dmu_s_Ge,
-            "dA_dCg_mu_a_Ge": dA_dCg_mu_a_Ge,
-            "dA_dCg_mu_s_Ge": dA_dCg_mu_s_Ge,
-            "dA_dCg_total_Ge": dA_dCg_total_Ge,
-
             "dA_dmu_a_Yao": dA_dmu_a_Yao,
             "dA_dmu_s_Yao": dA_dmu_s_Yao,
             "dA_dCg_mu_a_Yao": dA_dCg_mu_a_Yao,
             "dA_dCg_mu_s_Yao": dA_dCg_mu_s_Yao,
             "dA_dCg_total_Yao": dA_dCg_total_Yao,
 
+            "mean_path_glass": mean_path_glass,
             "mean_path_epi": mean_path_epi,
             "mean_path_derm": mean_path_derm,
+            "mean_path_total": mean_path_total,
             "mean_path_sub": mean_path_sub,
             "epi_dA_dmu_s": epi_dA_dmu_s,
             "derm_dA_dmu_s": derm_dA_dmu_s,
             "sub_dA_dmu_s": sub_dA_dmu_s,
+            "beta_glass": beta_glass,
             "beta_epi": beta_epi,
             "beta_derm": beta_derm,
             "beta_sub": beta_sub,
@@ -277,121 +260,6 @@ for i in [6]: #change to range(2, 9)
                 ]
             )
 
-            mu_a_pertrub = mc.run_simulation(
-                [
-                params_Ge.glass_mu_a_sim,
-                params_Ge.glass_mu_s_sim,
-                params_Ge.glass_g_sim,
-                params_Ge.glass_n_sim
-                ],
-
-                [
-                params_Ge.epi_mu_a_sim[sim_wavelength_nm], 
-                params_Ge.epi_mu_s_sim[sim_wavelength_nm], 
-                params_Ge.epi_g_sim[sim_wavelength_nm], 
-                params_Ge.epi_n_sim
-                ],
-
-                [
-                params_Ge.derm_mu_a_sim[sim_wavelength_nm] + 1, 
-                params_Ge.derm_mu_s_sim[sim_wavelength_nm], 
-                params_Ge.derm_g_sim[sim_wavelength_nm], 
-                params_Ge.derm_n_sim
-                ],
-
-                [
-                params_Ge.sub_mu_a_sim[sim_wavelength_nm] + 1, 
-                params_Ge.sub_mu_s_sim[sim_wavelength_nm], 
-                params_Ge.sub_g_sim[sim_wavelength_nm], 
-                params_Ge.sub_n_sim
-                ]
-            )
-            
-            h = 0.05
-            mu_s_pertrub_rel = mc.run_simulation(
-                [
-                params_Ge.glass_mu_a_sim,
-                params_Ge.glass_mu_s_sim,
-                params_Ge.glass_g_sim,
-                params_Ge.glass_n_sim
-                ],
-
-                [
-                params_Ge.epi_mu_a_sim[sim_wavelength_nm], 
-                params_Ge.epi_mu_s_sim[sim_wavelength_nm], 
-                params_Ge.epi_g_sim[sim_wavelength_nm], 
-                params_Ge.epi_n_sim
-                ],
-
-                [
-                params_Ge.derm_mu_a_sim[sim_wavelength_nm], 
-                params_Ge.derm_mu_s_sim[sim_wavelength_nm] * (1 + h), 
-                params_Ge.derm_g_sim[sim_wavelength_nm], 
-                params_Ge.derm_n_sim
-                ],
-
-                [
-                params_Ge.sub_mu_a_sim[sim_wavelength_nm], 
-                params_Ge.sub_mu_s_sim[sim_wavelength_nm] * (1 + h), 
-                params_Ge.sub_g_sim[sim_wavelength_nm], 
-                params_Ge.sub_n_sim
-                ]
-            )
-
-            mu_s_pertrub_abs = mc.run_simulation(
-                [
-                params_Ge.glass_mu_a_sim,
-                params_Ge.glass_mu_s_sim,
-                params_Ge.glass_g_sim,
-                params_Ge.glass_n_sim
-                ],
-
-                [
-                params_Ge.epi_mu_a_sim[sim_wavelength_nm], 
-                params_Ge.epi_mu_s_sim[sim_wavelength_nm], 
-                params_Ge.epi_g_sim[sim_wavelength_nm], 
-                params_Ge.epi_n_sim
-                ],
-
-                [
-                params_Ge.derm_mu_a_sim[sim_wavelength_nm], 
-                params_Ge.derm_mu_s_sim[sim_wavelength_nm] + 1, 
-                params_Ge.derm_g_sim[sim_wavelength_nm], 
-                params_Ge.derm_n_sim
-                ],
-
-                [
-                params_Ge.sub_mu_a_sim[sim_wavelength_nm], 
-                params_Ge.sub_mu_s_sim[sim_wavelength_nm] + 1, 
-                params_Ge.sub_g_sim[sim_wavelength_nm], 
-                params_Ge.sub_n_sim
-                ]
-            )
-
-            #Ge 2024 Method
-            dA_dmu_a_Ge.loc[sim_wavelength_nm] = (
-                mu_a_pertrub["absorbance"] - baseline["absorbance"]
-                )
-
-            dA_dmu_s_Ge.loc[sim_wavelength_nm] = (
-                mu_s_pertrub_abs["absorbance"] - baseline["absorbance"] 
-                )
-
-            dA_dCg_mu_a_Ge.loc[sim_wavelength_nm] = (
-                dA_dmu_a_Ge.loc[sim_wavelength_nm] 
-                * gluc.dmu_a_dCg.loc[sim_wavelength_nm]
-                )
-
-            dA_dCg_mu_s_Ge.loc[sim_wavelength_nm] = (
-                (mu_s_pertrub_rel["absorbance"] - baseline["absorbance"])
-                / h
-                * gluc.dmu_s_dCg
-                )
-
-            dA_dCg_total_Ge.loc[sim_wavelength_nm] = (
-                dA_dCg_mu_a_Ge.loc[sim_wavelength_nm] + dA_dCg_mu_s_Ge.loc[sim_wavelength_nm]
-                )
-
             #Yao 2018 Method
             dA_dmu_a_Yao.loc[sim_wavelength_nm] = (
                 baseline["mean_path"]["derm_mean_path"]
@@ -422,14 +290,17 @@ for i in [6]: #change to range(2, 9)
                 dA_dCg_mu_a_Yao.loc[sim_wavelength_nm] + dA_dCg_mu_s_Yao.loc[sim_wavelength_nm]
                 )
 
+            mean_path_glass.loc[sim_wavelength_nm] = baseline["mean_path"]["glass_mean_path"]
             mean_path_epi.loc[sim_wavelength_nm] = baseline["mean_path"]["epi_mean_path"]
             mean_path_derm.loc[sim_wavelength_nm] = baseline["mean_path"]["derm_mean_path"]
+            mean_path_total.loc[sim_wavelength_nm] = baseline["mean_path"]["total_mean_path"]
             mean_path_sub.loc[sim_wavelength_nm] = baseline["mean_path"]["sub_mean_path"]
 
             epi_dA_dmu_s.loc[sim_wavelength_nm] = baseline["dA_dmu_s"]["epi_dA_dmu_s"]
             derm_dA_dmu_s.loc[sim_wavelength_nm] = baseline["dA_dmu_s"]["derm_dA_dmu_s"]
             sub_dA_dmu_s.loc[sim_wavelength_nm] = baseline["dA_dmu_s"]["sub_dA_dmu_s"]
             
+            beta_glass.loc[sim_wavelength_nm] = baseline["sensitivity"]["glass_sensitivity"]
             beta_epi.loc[sim_wavelength_nm] = baseline["sensitivity"]["epi_sensitivity"]
             beta_derm.loc[sim_wavelength_nm] = baseline["sensitivity"]["derm_sensitivity"]
             beta_sub.loc[sim_wavelength_nm] = baseline["sensitivity"]["sub_sensitivity"]
@@ -449,24 +320,21 @@ for i in [6]: #change to range(2, 9)
             
 
         #Add wavelength sweep results as a batch entry
-        batch_metrics["dA_dCg_total_Ge"][batch] = dA_dCg_total_Ge
-        batch_metrics["dA_dmu_a_Ge"][batch] = dA_dmu_a_Ge
-        batch_metrics["dA_dmu_s_Ge"][batch] = dA_dmu_s_Ge
-        batch_metrics["dA_dCg_mu_a_Ge"][batch] = dA_dCg_mu_a_Ge
-        batch_metrics["dA_dCg_mu_s_Ge"][batch] = dA_dCg_mu_s_Ge
-
         batch_metrics["dA_dCg_total_Yao"][batch] = dA_dCg_total_Yao
         batch_metrics["dA_dmu_a_Yao"][batch] = dA_dmu_a_Yao
         batch_metrics["dA_dmu_s_Yao"][batch] = dA_dmu_s_Yao
         batch_metrics["dA_dCg_mu_a_Yao"][batch] = dA_dCg_mu_a_Yao
         batch_metrics["dA_dCg_mu_s_Yao"][batch] = dA_dCg_mu_s_Yao
 
+        batch_metrics["mean_path_glass"][batch] = mean_path_glass
         batch_metrics["mean_path_epi"][batch] = mean_path_epi
         batch_metrics["mean_path_derm"][batch] = mean_path_derm
+        batch_metrics["mean_path_total"][batch] = mean_path_total
         batch_metrics["mean_path_sub"][batch] = mean_path_sub
         batch_metrics["epi_dA_dmu_s"][batch] = epi_dA_dmu_s
         batch_metrics["derm_dA_dmu_s"][batch] = derm_dA_dmu_s
         batch_metrics["sub_dA_dmu_s"][batch] = sub_dA_dmu_s
+        batch_metrics["beta_glass"][batch] = beta_glass
         batch_metrics["beta_epi"][batch] = beta_epi
         batch_metrics["beta_derm"][batch] = beta_derm
         batch_metrics["beta_sub"][batch] = beta_sub

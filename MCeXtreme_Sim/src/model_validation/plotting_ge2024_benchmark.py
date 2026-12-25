@@ -1,4 +1,4 @@
-"""Published benchmark for the two-layer comparison (read-only analysis).
+"""Published benchmark for the Yao-only Ge reproduction (read-only analysis).
 
 Copy this file and the three ge2024_fig*.csv files into model_validation/.
 Run after sim_gen_comparison.py finishes the selected photon count.
@@ -9,17 +9,16 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-comparison_DIR = Path(__file__).resolve().parent
-results_DIR = comparison_DIR / "comparison_results"
-photon_count = 10**7
+validation_DIR = Path(__file__).resolve().parent
+results_DIR = validation_DIR / "convergence_results"
+photon_count = None  # Auto-select highest completed full-spectrum run; or set an integer photon count here.
 batches = 5
 sds = "SDS_2.9mm"  # Figure 5 reference CSV was digitized at this SDS only.
 sds_short, sds_long = "SDS_1.7mm", "SDS_2.0mm"
 wl_col = "Wavelength (nm)"
 
 methods = {
-    "Ge": ("Ge-style finite difference (adapted)", "tab:blue", "-"),
-    "Yao": ("Yao 2018 implementation", "tab:orange", "--"),
+    "Yao": ("This model (Yao 2018)", "tab:orange", "--"),
 }
 metrics = [
     ("dA_dmu_a", r"$\partial A/\partial\mu_a$ (mm)", "(a) Absorption sensitivity"),
@@ -28,6 +27,38 @@ metrics = [
     ("dA_dCg_mu_s", r"$S_{\mu_s}$ (L/mmol)", "(d) Glucose: scattering"),
     ("dA_dCg_total", r"$dA/dC_g$ (L/mmol)", "(e) Total glucose sensitivity"),
 ]
+
+
+def select_photon_count(root, requested=None):
+    """Only select a full-spectrum run with all five required mean CSVs.
+
+    Do not use an incomplete high-count checkpoint directory or mix runs.
+    """
+    expected_wl = sorted(list(range(1000, 1701, 10)) + [1314])
+    expected_sds = ["SDS_1.7mm", "SDS_2.0mm", "SDS_2.3mm", "SDS_2.6mm", "SDS_2.9mm"]
+    candidates = []
+    for folder in root.glob("photons_*"):
+        if folder.is_dir() and folder.name.removeprefix("photons_").isdigit():
+            candidates.append(int(folder.name.removeprefix("photons_")))
+    if requested is not None:
+        candidates = [requested]
+    for n in sorted(candidates, reverse=True):
+        valid = True
+        for metric, _, _ in metrics:
+            path = root / f"photons_{n}" / "mean_metrics" / f"Metric_Mean_{metric}_Yao.csv"
+            if not path.is_file():
+                valid = False
+                break
+            df = pd.read_csv(path, index_col=wl_col).sort_index()
+            if (list(df.index) != expected_wl or list(df.columns) != expected_sds
+                    or not np.isfinite(df.to_numpy(dtype=float)).all()):
+                valid = False
+                break
+        if valid:
+            print(f"Using completed full-spectrum run: N={n:,} in {root}")
+            return n
+        print(f"Skipping N={n:,}: missing/incomplete/nonfinite mean CSVs")
+    raise FileNotFoundError(f"No completed full-spectrum Yao run in {root} for requested N={requested}")
 
 
 def load_metric(metric, method):
@@ -61,10 +92,10 @@ def errors(reference, estimate):
 
 
 def plot_published_comparison():
-    """Ge Figure 5: three curves at 2.9 mm, with five matched quantities."""
+    """Ge Figure 5: published and Yao curves at 2.9 mm, five matched quantities."""
     if sds != "SDS_2.9mm":
         raise ValueError("Figure 5 CSV is for 2.9 mm only.")
-    ref = pd.read_csv(comparison_DIR / "ge2024_fig5_sds29.csv", index_col=wl_col)
+    ref = pd.read_csv(validation_DIR / "ge2024_fig5_sds29.csv", index_col=wl_col)
     fig = plt.figure(figsize=(14, 8), layout="constrained")
     gs = fig.add_gridspec(4, 3)
     axes = [fig.add_subplot(gs[0:2, 0]), fig.add_subplot(gs[2:4, 0]),
@@ -136,8 +167,8 @@ def differential_batch_se(method, wavelengths, mean_df):
 
 def plot_experimental_comparison():
     """Ge Figure 6(f): differential absorbance sensitivity, not single SDS."""
-    exp = pd.read_csv(comparison_DIR / "ge2024_fig6f_experimental.csv", index_col=wl_col)
-    published = pd.read_csv(comparison_DIR / "ge2024_fig6f_mc.csv", index_col=wl_col)
+    exp = pd.read_csv(validation_DIR / "ge2024_fig6f_experimental.csv", index_col=wl_col)
+    published = pd.read_csv(validation_DIR / "ge2024_fig6f_mc.csv", index_col=wl_col)
     wavelengths = exp.index.to_numpy(dtype=float)
     ref = exp["experimental_mean"].to_numpy()
     fig, ax = plt.subplots(figsize=(9, 5.4), layout="constrained")
@@ -149,7 +180,7 @@ def plot_experimental_comparison():
                 yerr=[ref - exp["bar_lower"], exp["bar_upper"] - ref],
                 color="black", fmt="o", ms=5, capsize=4, lw=1.2,
                 label="Ge 2024 human measurements (reported/digitized bars)", zorder=5)
-    table = pd.DataFrame({"Ge_experiment": ref}, index=exp.index)
+    table = pd.DataFrame({"Ge_experiment": ref, "Ge_MC": interpolate(published["published_MC"], wavelengths)}, index=exp.index)
     stats, missing = [], []
     for method, (label, color, style) in methods.items():
         df = load_metric("dA_dCg_total", method)
@@ -161,10 +192,11 @@ def plot_experimental_comparison():
         ax.plot(diff.index, diff, color=color, ls=style, lw=1.6, label=label)
         se = differential_batch_se(method, wavelengths, df)
         ax.errorbar(wavelengths, at_exp, yerr=se, color=color, fmt=".", ms=6,
-                    capsize=3, lw=1, label="_nolegend_")
+                    capsize=3, lw=1, label="Model mean ± MC SE" if se is not None else "_nolegend_")
         table[method + "_mean"] = at_exp
         table[method + "_SE"] = se if se is not None else np.nan
         stats.append({"method": method, **errors(ref, at_exp)})
+        print("Differential RMSE vs published MC:", errors(published["published_MC"], interpolate(diff, published.index)))
     if missing:
         ax.text(.03, .04, "Awaiting simulation CSVs: " + ", ".join(missing),
                 transform=ax.transAxes, fontsize=9, color="0.4")
@@ -188,6 +220,7 @@ def plot_experimental_comparison():
 
 
 if __name__ == "__main__":
+    photon_count = select_photon_count(results_DIR, photon_count)
     fig_published = plot_published_comparison()
     fig_experimental = plot_experimental_comparison()
     plt.show()
