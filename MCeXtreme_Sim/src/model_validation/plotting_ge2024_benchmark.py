@@ -1,8 +1,3 @@
-"""Published benchmark for the Yao-only Ge reproduction (read-only analysis).
-
-Copy this file and the three ge2024_fig*.csv files into model_validation/.
-Run after sim_gen_comparison.py finishes the selected photon count.
-"""
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -45,7 +40,7 @@ def select_photon_count(root, requested=None):
     for n in sorted(candidates, reverse=True):
         valid = True
         for metric, _, _ in metrics:
-            path = root / f"photons_{n}" / "mean_metrics" / f"Metric_Mean_{metric}_Yao.csv"
+            path = root / f"photons_{n}" / "mean_metrics" / f"Metric_Mean_{metric}.csv"
             if not path.is_file():
                 valid = False
                 break

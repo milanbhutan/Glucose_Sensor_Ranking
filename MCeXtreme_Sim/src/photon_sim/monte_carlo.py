@@ -78,7 +78,7 @@ def run_simulation(
         "issave2pt": 0,
         "maxdetphoton": config.photon_count,
         "seed": -1,
-        "savedetflag" : "dspx"
+        "savedetflag" : "dspxv"
     }
 
 
@@ -88,6 +88,10 @@ def run_simulation(
     detp = sim_out["detp"]
     positions = np.asarray(detp["p"]) * config.vox_size_mm
     paths = np.asarray(detp["ppath"]) * config.vox_size_mm
+    directions = np.asarray(detp["v"])
+    exit_angles = np.degrees(
+    np.arccos(np.clip(-directions[:, 2], -1, 1))
+    )
 
     dx = config.src_x_mm - positions[:, 0]
     dy = config.src_y_mm - positions[:, 1]
@@ -125,6 +129,16 @@ def run_simulation(
                 "sub_sensitivity": np.zeros(num_rings),
             },
         "power_dB": np.zeros(num_rings)
+        
+    }
+
+    metrics["photons"] = {
+        "weights": [None] * num_rings,
+        "exit_angles": [None] * num_rings,
+        "positions_mm": [None] * num_rings,
+        "directions": [None] * num_rings,
+        "paths_mm": [None] * num_rings,
+        "nscatter": [None] * num_rings
     }
 
     SDS_idx = 0
@@ -168,6 +182,12 @@ def run_simulation(
         metrics["sensitivity"]["derm_sensitivity"][SDS_idx] = derm_sensitivity
         metrics["sensitivity"]["sub_sensitivity"][SDS_idx] = sub_sensitivity
 
+        metrics["photons"]["weights"][SDS_idx] = weights[ring]
+        metrics["photons"]["exit_angles"][SDS_idx] = exit_angles[ring]
+        metrics["photons"]["positions_mm"][SDS_idx] = positions[ring]
+        metrics["photons"]["directions"][SDS_idx] = directions[ring]
+        metrics["photons"]["paths_mm"][SDS_idx] = paths[ring]
+        metrics["photons"]["nscatter"][SDS_idx] = nscatter[ring]
 
         SDS_idx += 1
 
