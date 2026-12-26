@@ -3,22 +3,21 @@ import tissue_model.tissue_params as params
 import tissue_model.layer_calc as calc
 import matplotlib.pyplot as plt
 import numpy as np
-from paths import MCX_DIR
-from paths import sim_results_DIR
+from paths import hardware_DIR
 
-mean_path_epi_df = pd.read_csv(MCX_DIR / sim_results_DIR / "mean_metrics"/ "Metric_Mean_mean_path_epi.csv", index_col = "Wavelength (nm)")
-mean_path_derm_df = pd.read_csv(MCX_DIR / sim_results_DIR / "mean_metrics"/ "Metric_Mean_mean_path_derm.csv", index_col = "Wavelength (nm)")
-mean_path_sub_df = pd.read_csv(MCX_DIR / sim_results_DIR / "mean_metrics"/ "Metric_Mean_mean_path_sub.csv", index_col = "Wavelength (nm)")
+mean_path_epi_df = pd.read_csv(hardware_DIR / "sensor_results" / "mean_metrics"/ "Metric_Mean_mean_path_epi.csv", index_col = "Wavelength (nm)")
+mean_path_derm_df = pd.read_csv(hardware_DIR / "sensor_results"  / "mean_metrics"/ "Metric_Mean_mean_path_derm.csv", index_col = "Wavelength (nm)")
+mean_path_sub_df = pd.read_csv(hardware_DIR / "sensor_results"  / "mean_metrics"/ "Metric_Mean_mean_path_sub.csv", index_col = "Wavelength (nm)")
 
-derm_dA_dmu_s = pd.read_csv(MCX_DIR / sim_results_DIR / "mean_metrics"/ "Metric_Mean_derm_dA_dmu_s.csv", index_col = "Wavelength (nm)")
+derm_dA_dmu_s = pd.read_csv(hardware_DIR / "sensor_results"  / "mean_metrics"/ "Metric_Mean_derm_dA_dmu_s.csv", index_col = "Wavelength (nm)")
 
-dA_dmu_a_df = pd.read_csv(MCX_DIR / sim_results_DIR / "mean_metrics"/ "Metric_Mean_dA_dmu_a.csv", index_col = "Wavelength (nm)")
-dA_dmu_s_df = pd.read_csv(MCX_DIR / sim_results_DIR / "mean_metrics"/ "Metric_Mean_dA_dmu_s.csv", index_col = "Wavelength (nm)")
-dA_dCg_mu_a_df = pd.read_csv(MCX_DIR / sim_results_DIR / "mean_metrics"/ "Metric_Mean_dA_dCg_mu_a.csv", index_col = "Wavelength (nm)")
-dA_dCg_mu_s_df = pd.read_csv(MCX_DIR / sim_results_DIR / "mean_metrics"/ "Metric_Mean_dA_dCg_mu_s.csv", index_col = "Wavelength (nm)")
-dA_dCg_df = pd.read_csv(MCX_DIR / sim_results_DIR / "mean_metrics"/ "Metric_Mean_dA_dCg_total.csv", index_col = "Wavelength (nm)")
-beta_derm_df = 100 * pd.read_csv(MCX_DIR / sim_results_DIR / "mean_metrics"/ "Metric_Mean_beta_derm.csv", index_col = "Wavelength (nm)")
-power_dB_df = pd.read_csv(MCX_DIR / sim_results_DIR / "mean_metrics"/ "Metric_Mean_power_dB.csv", index_col = "Wavelength (nm)")
+dA_dmu_a_df = pd.read_csv(hardware_DIR / "sensor_results"  / "mean_metrics"/ "Metric_Mean_dA_dmu_a.csv", index_col = "Wavelength (nm)")
+dA_dmu_s_df = pd.read_csv(hardware_DIR / "sensor_results"  / "mean_metrics"/ "Metric_Mean_dA_dmu_s.csv", index_col = "Wavelength (nm)")
+dA_dCg_mu_a_df = pd.read_csv(hardware_DIR / "sensor_results"  / "mean_metrics"/ "Metric_Mean_dA_dCg_mu_a.csv", index_col = "Wavelength (nm)")
+dA_dCg_mu_s_df = pd.read_csv(hardware_DIR / "sensor_results"  / "mean_metrics"/ "Metric_Mean_dA_dCg_mu_s.csv", index_col = "Wavelength (nm)")
+dA_dCg_df = pd.read_csv(hardware_DIR / "sensor_results"  / "mean_metrics"/ "Metric_Mean_dA_dCg_total.csv", index_col = "Wavelength (nm)")
+beta_derm_df = 100 * pd.read_csv(hardware_DIR / "sensor_results"  / "mean_metrics"/ "Metric_Mean_beta_derm.csv", index_col = "Wavelength (nm)")
+power_dB_df = pd.read_csv(hardware_DIR / "sensor_results"  / "mean_metrics"/ "Metric_Mean_power_dB.csv", index_col = "Wavelength (nm)")
 
 ## ======= WATER INTEFERENCE ========
 dW = 0.05

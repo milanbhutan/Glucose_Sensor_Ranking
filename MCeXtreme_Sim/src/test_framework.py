@@ -4,6 +4,7 @@ import sys
 import os
 import pandas as pd
 import numpy as np
+from pathlib import Path
 
 
 from paths import SRC
@@ -76,7 +77,11 @@ SCRIPTS = [
     "hardware_model/hardware.py",
     "hardware_model/single_chan.py",
     "hardware_model/multi_chan.py",
-    "main.py",
+    "model_validation/tissue_params_Ge_2024.py",
+    "model_validation/plotting_convergence.py",
+    "model_validation/plotting_ge2024_benchmark.py",
+    "model_validation/plotting_refractive_index.py",
+    "photon_sim/sim_gen.py",
 ]
 
 
@@ -101,3 +106,27 @@ def test_script_runs(script):
         f"STDOUT:\n{result.stdout}\n"
         f"STDERR:\n{result.stderr}"
     )
+
+GPU_TEST_DIR = Path(__file__).resolve().parent / "gpu_test_results"
+
+GPU_MODES = [
+    "sensor",
+    "convergence",
+    "refractive_index"
+]
+
+@pytest.mark.gpu
+@pytest.mark.parametrize("mode", GPU_MODES)
+def test_gpu_simulation(mode, tmp_path):
+
+    from photon_sim.sim_gen import generate_simulations
+
+    print(f"\nRunning GPU test: {mode}")
+
+    generate_simulations(
+        mode,
+        test_dir = GPU_TEST_DIR
+    )
+
+
+    print(f"Test results saved to: {tmp_path}")

@@ -3,8 +3,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from collections import namedtuple
+from pathlib import Path
 
-from paths import sim_results_DIR
 from paths import hardware_DIR
 from paths import validation_DIR
 import tissue_model.tissue_params as params
@@ -60,7 +60,7 @@ def optical_properties(wavelength, epi_n, background_n, photon_count, mode):
         )
     )
 
-def generate_simulations(mode):
+def generate_simulations(mode, test_dir=None):
 
     if mode == "refractive_index":
         n_cases = {
@@ -97,23 +97,49 @@ def generate_simulations(mode):
     else:
         print("Invalid mode")
         return
+    #Simulation testing mode for pytest
+    if test_dir is not None:
 
-    #default epidermis refractive index
-    for case in n_cases.values():
+        wavelength_range = [1450]
+
+        if mode == "convergence":
+            log_photon = [4, 5]
+        else:
+            log_photon = [4]
+
         if mode == "refractive_index":
-            results_DIR = (
-                validation_DIR
-                / "refractive_index_results"
-                / f"epi_n_{case["epi_n"]:.3f}_background_n_{case["background_n"]:.1f}"
-            )       
+            n_cases = {
+                key: n_cases[key]
+                for key in ["B", "E"]
+            }
+
+    for case in n_cases.values():
+      
         for i in log_photon:
             photon_count = 10**i
-            if mode == "convergence":
+            #Default directory to save results is hardware_DIR
+            
+            if test_dir is not None:
+                results_DIR = (
+                    Path(test_dir)
+                    / mode
+                    / f"epi_n_{case['epi_n']:.3f}"
+                    / f"background_n_{case['background_n']:.3f}"
+                    / f"photons_{photon_count}"
+                )
+            elif mode == "convergence":
                 results_DIR = (
                     validation_DIR
                     / "convergence_results"
                     / f"photons_{photon_count}"
                 )
+            elif mode == "refractive_index":
+                results_DIR = (
+                    validation_DIR
+                    / "refractive_index_results"
+                    / f"epi_n_{case["epi_n"]:.3f}_background_n_{case["background_n"]:.1f}"
+                ) 
+
 
             mean_metrics_path = results_DIR / "mean_metrics"
             mean_metrics_path.mkdir(parents = True, exist_ok = True)
@@ -123,7 +149,7 @@ def generate_simulations(mode):
 
             checkpoint_dir = results_DIR / "checkpoints"
             checkpoint_dir.mkdir(parents=True, exist_ok=True)
-            batches = 5
+            batches = 2 if test_dir is not None else 5
             sds = config.sds_mm.keys()
 
 
@@ -153,133 +179,21 @@ def generate_simulations(mode):
             stderr_df = dict.fromkeys(batch_metrics, None)
 
             for batch in range(batches):
-                # Create dataframes for one batch
-                dA_dCg_total = pd.DataFrame(
-                    np.nan,
-                    index = wavelength_range,
-                    columns = sds
-                )
-                dA_dmu_a = pd.DataFrame(
-                    np.nan,
-                    index = wavelength_range,
-                    columns = sds
-                )
-                dA_dmu_s = pd.DataFrame(
-                    np.nan,
-                    index = wavelength_range,
-                    columns = sds
-                )
-                dA_dCg_mu_a = pd.DataFrame(
-                    np.nan,
-                    index = wavelength_range,
-                    columns = sds
-                )
-                dA_dCg_mu_s = pd.DataFrame(
-                    np.nan,
-                    index = wavelength_range,
-                    columns = sds
-                )
 
-
-                mean_path_glass = pd.DataFrame(
-                    np.nan,
-                    index = wavelength_range,
-                    columns = sds
-                )
-                mean_path_epi = pd.DataFrame(
-                    np.nan,
-                    index = wavelength_range,
-                    columns = sds
-                )
-                mean_path_derm = pd.DataFrame(
-                    np.nan,
-                    index = wavelength_range,
-                    columns = sds
-                )
-                mean_path_sub = pd.DataFrame(
-                    np.nan,
-                    index = wavelength_range,
-                    columns = sds
-                )
-                mean_path_total = pd.DataFrame(
-                    np.nan,
-                    index = wavelength_range,
-                    columns = sds
-                )
-
-
-                epi_dA_dmu_s = pd.DataFrame(
-                    np.nan,
-                    index = wavelength_range,
-                    columns = sds
-                )
-                derm_dA_dmu_s = pd.DataFrame(
-                    np.nan,
-                    index = wavelength_range,
-                    columns = sds
-                )
-                sub_dA_dmu_s = pd.DataFrame(
-                    np.nan,
-                    index = wavelength_range,
-                    columns = sds
-                )
-
-
-                beta_glass = pd.DataFrame(
-                    np.nan,
-                    index = wavelength_range,
-                    columns = sds
-                )
-                beta_epi = pd.DataFrame(
-                    np.nan,
-                    index = wavelength_range,
-                    columns = sds
-                )
-                beta_derm = pd.DataFrame(
-                    np.nan,
-                    index = wavelength_range,
-                    columns = sds
-                )
-                beta_sub = pd.DataFrame(
-                    np.nan,
-                    index = wavelength_range,
-                    columns = sds
-                )
-
-
-                power_dB = pd.DataFrame(
-                    np.nan,
-                    index = wavelength_range,
-                    columns = sds
-                )
-
-                # Map metric names to the existing DataFrames for this batch.
                 batch_dfs = {
-                    "dA_dCg_total": dA_dCg_total,
-                    "dA_dmu_a": dA_dmu_a,
-                    "dA_dmu_s": dA_dmu_s,
-                    "dA_dCg_mu_a": dA_dCg_mu_a,
-                    "dA_dCg_mu_s": dA_dCg_mu_s,
-                    "mean_path_glass": mean_path_glass,
-                    "mean_path_epi": mean_path_epi,
-                    "mean_path_derm": mean_path_derm,
-                    "mean_path_sub": mean_path_sub,
-                    "mean_path_total": mean_path_total,
-                    "epi_dA_dmu_s": epi_dA_dmu_s,
-                    "derm_dA_dmu_s": derm_dA_dmu_s,
-                    "sub_dA_dmu_s": sub_dA_dmu_s,
-                    "beta_glass": beta_glass,
-                    "beta_epi": beta_epi,
-                    "beta_derm": beta_derm,
-                    "beta_sub": beta_sub,
-                    "power_dB": power_dB,
+                    key: pd.DataFrame(
+                        np.nan,
+                        index=wavelength_range,
+                        columns=sds
+                    )
+                    for key in batch_metrics
                 }
 
                 for sim_wavelength_nm in wavelength_range:
                     checkpoint = checkpoint_dir / f"batch_{batch}_wl_{sim_wavelength_nm}.npz"
 
                     # Restore completed work before deciding to skip the simulation.
-                    if checkpoint.exists():
+                    if checkpoint.exists() and test_dir is None:
                         with np.load(checkpoint, allow_pickle=False) as saved:
                             if set(saved.files) != set(batch_dfs):
                                 raise ValueError(f"Unexpected metrics in {checkpoint}")
@@ -307,56 +221,56 @@ def generate_simulations(mode):
                     )
 
 
-                    dA_dmu_a.loc[sim_wavelength_nm] = (
+                    batch_dfs["dA_dmu_a"].loc[sim_wavelength_nm] = (
                         baseline["mean_path"]["derm_mean_path"]
                         +
                         baseline["mean_path"]["sub_mean_path"]
                         )
 
-                    dA_dmu_s.loc[sim_wavelength_nm] = (
+                    batch_dfs["dA_dmu_s"].loc[sim_wavelength_nm] = (
                         baseline["dA_dmu_s"]["derm_dA_dmu_s"]
                         +
                         baseline["dA_dmu_s"]["sub_dA_dmu_s"]
                         )
 
-                    dA_dCg_mu_a.loc[sim_wavelength_nm] = (
+                    batch_dfs["dA_dCg_mu_a"].loc[sim_wavelength_nm] = (
                         baseline["mean_path"]["derm_mean_path"] * gluc.dmu_a_dCg.loc[sim_wavelength_nm]
                         +
                         baseline["mean_path"]["sub_mean_path"] * gluc.dmu_a_dCg.loc[sim_wavelength_nm]
                         )
 
-                    dA_dCg_mu_s.loc[sim_wavelength_nm] = (
+                    batch_dfs["dA_dCg_mu_s"].loc[sim_wavelength_nm] = (
                         baseline["dA_dmu_s"]["derm_dA_dmu_s"] * gluc.dmu_s_dCg * properties.derm.mu_s
                         +
                         baseline["dA_dmu_s"]["sub_dA_dmu_s"] * gluc.dmu_s_dCg * properties.sub.mu_s
                         )
 
-                    dA_dCg_total.loc[sim_wavelength_nm] = (
-                        dA_dCg_mu_a.loc[sim_wavelength_nm] + dA_dCg_mu_s.loc[sim_wavelength_nm]
+                    batch_dfs["dA_dCg_total"].loc[sim_wavelength_nm] = (
+                        batch_dfs["dA_dCg_mu_a"].loc[sim_wavelength_nm] + batch_dfs["dA_dCg_mu_s"].loc[sim_wavelength_nm]
                         )
 
 
                     # Mean photon path lengths
-                    mean_path_glass.loc[sim_wavelength_nm] = baseline["mean_path"]["glass_mean_path"]
-                    mean_path_epi.loc[sim_wavelength_nm] = baseline["mean_path"]["epi_mean_path"]
-                    mean_path_derm.loc[sim_wavelength_nm] = baseline["mean_path"]["derm_mean_path"]
-                    mean_path_sub.loc[sim_wavelength_nm] = baseline["mean_path"]["sub_mean_path"]
-                    mean_path_total.loc[sim_wavelength_nm] = baseline["mean_path"]["total_mean_path"]
+                    batch_dfs["mean_path_glass"].loc[sim_wavelength_nm] = baseline["mean_path"]["glass_mean_path"]
+                    batch_dfs["mean_path_epi"].loc[sim_wavelength_nm] = baseline["mean_path"]["epi_mean_path"]
+                    batch_dfs["mean_path_derm"].loc[sim_wavelength_nm] = baseline["mean_path"]["derm_mean_path"]
+                    batch_dfs["mean_path_sub"].loc[sim_wavelength_nm] = baseline["mean_path"]["sub_mean_path"]
+                    batch_dfs["mean_path_total"].loc[sim_wavelength_nm] = baseline["mean_path"]["total_mean_path"]
 
 
                     # Tissue scattering Jacobians
-                    epi_dA_dmu_s.loc[sim_wavelength_nm] = baseline["dA_dmu_s"]["epi_dA_dmu_s"]
-                    derm_dA_dmu_s.loc[sim_wavelength_nm] = baseline["dA_dmu_s"]["derm_dA_dmu_s"]
-                    sub_dA_dmu_s.loc[sim_wavelength_nm] = baseline["dA_dmu_s"]["sub_dA_dmu_s"]
+                    batch_dfs["epi_dA_dmu_s"].loc[sim_wavelength_nm] = baseline["dA_dmu_s"]["epi_dA_dmu_s"]
+                    batch_dfs["derm_dA_dmu_s"].loc[sim_wavelength_nm] = baseline["dA_dmu_s"]["derm_dA_dmu_s"]
+                    batch_dfs["sub_dA_dmu_s"].loc[sim_wavelength_nm] = baseline["dA_dmu_s"]["sub_dA_dmu_s"]
 
 
                     # Photon path fractions
-                    beta_glass.loc[sim_wavelength_nm] = baseline["sensitivity"]["glass_sensitivity"]
-                    beta_epi.loc[sim_wavelength_nm] = baseline["sensitivity"]["epi_sensitivity"]
-                    beta_derm.loc[sim_wavelength_nm] = baseline["sensitivity"]["derm_sensitivity"]
-                    beta_sub.loc[sim_wavelength_nm] = baseline["sensitivity"]["sub_sensitivity"]
+                    batch_dfs["beta_glass"].loc[sim_wavelength_nm] = baseline["sensitivity"]["glass_sensitivity"]
+                    batch_dfs["beta_epi"].loc[sim_wavelength_nm] = baseline["sensitivity"]["epi_sensitivity"]
+                    batch_dfs["beta_derm"].loc[sim_wavelength_nm] = baseline["sensitivity"]["derm_sensitivity"]
+                    batch_dfs["beta_sub"].loc[sim_wavelength_nm] = baseline["sensitivity"]["sub_sensitivity"]
 
-                    power_dB.loc[sim_wavelength_nm] = baseline["power_dB"]
+                    batch_dfs["power_dB"].loc[sim_wavelength_nm] = baseline["power_dB"]
 
 
                     # Save all metrics for this wavelength only after they are computed.
@@ -374,24 +288,24 @@ def generate_simulations(mode):
 
 
                 # Add wavelength sweep results as a batch entry
-                batch_metrics["dA_dCg_total"][batch] = dA_dCg_total
-                batch_metrics["dA_dmu_a"][batch] = dA_dmu_a
-                batch_metrics["dA_dmu_s"][batch] = dA_dmu_s
-                batch_metrics["dA_dCg_mu_a"][batch] = dA_dCg_mu_a
-                batch_metrics["dA_dCg_mu_s"][batch] = dA_dCg_mu_s
-                batch_metrics["mean_path_glass"][batch] = mean_path_glass
-                batch_metrics["mean_path_epi"][batch] = mean_path_epi
-                batch_metrics["mean_path_derm"][batch] = mean_path_derm
-                batch_metrics["mean_path_sub"][batch] = mean_path_sub
-                batch_metrics["mean_path_total"][batch] = mean_path_total
-                batch_metrics["epi_dA_dmu_s"][batch] = epi_dA_dmu_s
-                batch_metrics["derm_dA_dmu_s"][batch] = derm_dA_dmu_s
-                batch_metrics["sub_dA_dmu_s"][batch] = sub_dA_dmu_s
-                batch_metrics["beta_glass"][batch] = beta_glass
-                batch_metrics["beta_epi"][batch] = beta_epi
-                batch_metrics["beta_derm"][batch] = beta_derm
-                batch_metrics["beta_sub"][batch] = beta_sub
-                batch_metrics["power_dB"][batch] = power_dB
+                batch_metrics["dA_dCg_total"][batch] = batch_dfs["dA_dCg_total"]
+                batch_metrics["dA_dmu_a"][batch] = batch_dfs["dA_dmu_a"]
+                batch_metrics["dA_dmu_s"][batch] = batch_dfs["dA_dmu_s"]
+                batch_metrics["dA_dCg_mu_a"][batch] = batch_dfs["dA_dCg_mu_a"]
+                batch_metrics["dA_dCg_mu_s"][batch] = batch_dfs["dA_dCg_mu_s"]
+                batch_metrics["mean_path_glass"][batch] = batch_dfs["mean_path_glass"]
+                batch_metrics["mean_path_epi"][batch] = batch_dfs["mean_path_epi"]
+                batch_metrics["mean_path_derm"][batch] = batch_dfs["mean_path_derm"]
+                batch_metrics["mean_path_sub"][batch] = batch_dfs["mean_path_sub"]
+                batch_metrics["mean_path_total"][batch] = batch_dfs["mean_path_total"]
+                batch_metrics["epi_dA_dmu_s"][batch] = batch_dfs["epi_dA_dmu_s"]
+                batch_metrics["derm_dA_dmu_s"][batch] = batch_dfs["derm_dA_dmu_s"]
+                batch_metrics["sub_dA_dmu_s"][batch] = batch_dfs["sub_dA_dmu_s"]
+                batch_metrics["beta_glass"][batch] = batch_dfs["beta_glass"]
+                batch_metrics["beta_epi"][batch] = batch_dfs["beta_epi"]
+                batch_metrics["beta_derm"][batch] = batch_dfs["beta_derm"]
+                batch_metrics["beta_sub"][batch] = batch_dfs["beta_sub"]
+                batch_metrics["power_dB"][batch] = batch_dfs["power_dB"]
 
 
             for key, value in batch_metrics.items():
