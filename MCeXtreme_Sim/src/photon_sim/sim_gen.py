@@ -61,7 +61,7 @@ def optical_properties(wavelength, epi_n, background_n, photon_count, tissue_mod
         )
     )
 
-def generate_simulations(mode, tissue_model, test_dir=None):
+def generate_simulations(mode, tissue_model, test_dir=None, *, case_id=None):
     if tissue_model == "constituent":
         wavelength_range = range(600, 1701, 10)
 
@@ -74,10 +74,28 @@ def generate_simulations(mode, tissue_model, test_dir=None):
         raise ValueError("Invalid tissue model")
     
     if mode == "refractive_index":
-        n_cases = config.n_cases
+        if case_id is not None and case_id not in config.n_cases:
+            raise ValueError(f"Invalid refractive-index case: {case_id}")
+        n_cases = (config.n_cases if case_id is None else
+                   {case_id: config.n_cases[case_id]})
         log_photon = [7]
 
     elif mode == "convergence":
+        if case_id not in (None, "B"):
+            raise ValueError("Convergence uses Case B only")
+        if tissue_model != "Ge" and test_dir is None:
+            raise ValueError("Production convergence uses Ge only to protect existing results")
+        # Existing convergence runs may use a different detector grid.
+        # Do not overwrite or resume incompatible reference data.
+        if test_dir is None:
+            root = validation_DIR / "convergence_results"
+            for path in root.glob("photons_*/mean_metrics/Metric_Mean_dA_dCg_total.csv"):
+                saved_sds = list(pd.read_csv(path, index_col="Wavelength (nm)", nrows=0).columns)
+                if saved_sds != list(config.sds_mm):
+                    raise ValueError(
+                        "Existing convergence results use a different SDS grid. "
+                        "Restore the original grid or use a separate results directory."
+                    )
         n_cases = {"B": config.n_cases["B"]}
         log_photon = range(2,9)
     
@@ -93,7 +111,7 @@ def generate_simulations(mode, tissue_model, test_dir=None):
         else:
             log_photon = [4]
 
-        if mode == "refractive_index":
+        if mode == "refractive_index" and case_id is None:
             n_cases = {
                 key: n_cases[key]
                 for key in ["B", "E"]
@@ -129,7 +147,7 @@ def generate_simulations(mode, tissue_model, test_dir=None):
                 
                 results_DIR = (
                     root_DIR
-                    / f"epi_n_{case["epi_n"]:.3f}_background_n_{case["background_n"]:.1f}"
+                    / f"epi_n_{case['epi_n']:.3f}_background_n_{case['background_n']:.1f}"
                 ) 
 
 

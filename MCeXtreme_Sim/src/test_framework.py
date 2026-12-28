@@ -61,6 +61,7 @@ def test_residual_fraction():
 
 # sim_gen.py regenerates simulation data and requires a GPU, so it will not be included yet
 SCRIPTS = [
+    "main.py",
     "paths.py",
     "tissue_model/exp_data.py",
     "tissue_model/layer_calc.py",
