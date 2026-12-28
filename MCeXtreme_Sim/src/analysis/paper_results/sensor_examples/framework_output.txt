@@ -30,7 +30,7 @@ Candidate region: 1020-1110 nm, 1.4-1.7 mm
           All scenarios     452    625       72.32
           Nonzero blood     452    500       90.40
 Nonzero blood and water     400    400      100.00
-Case D, SDS_1.7mm, K = 0.0001
+Case D (ge), SDS_1.7mm, K = 0.0001
 Wavelengths: [1030, 1200, 1450]
 Sensitivity matrix:
  [[-1.68872295e-04  1.42761367e+02  1.23208479e-01]
@@ -43,7 +43,7 @@ Channel RMS absorbance noise: [0.0001     0.0001     0.00010001]
 Combined RMS glucose-equivalent noise: 2.68432 mmol/L
 Assumption: uncorrelated channel noise
 
-Case D, SDS_1.7mm, K = 0.0001
+Case D (ge), SDS_1.7mm, K = 0.0001
 Wavelengths: [1030, 1200, 1600]
 Sensitivity matrix:
  [[-1.68872295e-04  1.42761367e+02  1.23208479e-01]
@@ -56,7 +56,7 @@ Channel RMS absorbance noise: [0.0001 0.0001 0.0001]
 Combined RMS glucose-equivalent noise: 2.73259 mmol/L
 Assumption: uncorrelated channel noise
 
-Case D, SDS_1.7mm, K = 0.0001
+Case D (ge), SDS_1.7mm, K = 0.0001
 Wavelengths: [1200, 1450, 1620]
 Sensitivity matrix:
  [[-2.12696806e-05  8.99974534e+01  4.98731896e-01]
@@ -69,7 +69,7 @@ Channel RMS absorbance noise: [0.0001     0.00010001 0.0001    ]
 Combined RMS glucose-equivalent noise: 67.1176 mmol/L
 Assumption: uncorrelated channel noise
 
-Case D, SDS_2.3mm, K = 0.0001
+Case D (ge), SDS_2.3mm, K = 0.0001
 Wavelengths: [1030, 1200, 1450]
 Sensitivity matrix:
  [[-1.10394964e-03  3.19597889e+02  2.01317878e-01]
@@ -82,7 +82,7 @@ Channel RMS absorbance noise: [0.0001     0.0001     0.00010006]
 Combined RMS glucose-equivalent noise: 0.821869 mmol/L
 Assumption: uncorrelated channel noise
 
-Case D, SDS_2.3mm, K = 0.0001
+Case D (ge), SDS_2.3mm, K = 0.0001
 Wavelengths: [1030, 1200, 1600]
 Sensitivity matrix:
  [[-1.10394964e-03  3.19597889e+02  2.01317878e-01]
@@ -95,7 +95,7 @@ Channel RMS absorbance noise: [0.0001 0.0001 0.0001]
 Combined RMS glucose-equivalent noise: 0.964948 mmol/L
 Assumption: uncorrelated channel noise
 
-Case D, SDS_2.3mm, K = 0.0001
+Case D (ge), SDS_2.3mm, K = 0.0001
 Wavelengths: [1200, 1450, 1620]
 Sensitivity matrix:
  [[-1.23358460e-03  3.17798919e+02  6.96779561e-01]
