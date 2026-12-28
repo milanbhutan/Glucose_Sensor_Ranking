@@ -30,19 +30,20 @@ def load_batches(case_id):
     return grid, arrays
 
 
-def run(out):
-    baseline = reference()
+def run(out, *, scattering_model="ge", baseline=None, batches=None):
+    baseline = reference(scattering_model) if baseline is None else baseline
     variants = {"full": list(range(5))}
     variants.update({f"omit {b}": [i for i in range(5) if i != b] for b in range(5)})
     variants.update({f"batch {b}": [b] for b in range(5)})
     rows = {key: [] for key in variants}
     blood = []
     for case in cfg.n_cases:
-        grid, arrays = load_batches(case)
+        grid, arrays = load_batches(case) if batches is None else batches[case]
         for name, indices in variants.items():
             data = {k: pd.DataFrame(a[indices].mean(0), index=grid.index, columns=grid.columns)
                     for k, a in arrays.items()}
-            data["dA_dB"] = metrics.blood_interference_calc(case, data=data)
+            data["blood_scattering_model"] = scattering_model
+            data["dA_dB"] = metrics.blood_interference_calc(case, data=data, scattering_model=scattering_model)
             data["dA_dW"] = metrics.water_interference_calc(case, data=data)
             rows[name].extend(rank(case, data))
             if case == "D" and len(indices) == 1:

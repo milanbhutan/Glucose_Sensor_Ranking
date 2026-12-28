@@ -112,7 +112,8 @@ def plot_heatmaps(winners, plot_k):
 
 def run_parameter_sensitivity(case_ids=None, k_values=None, plot_k=1e-4,
                               min_wavelength_nm=1000, output_dir=None,
-                              top_n=10, show=True, detection_limit_fn=None):
+                              top_n=10, show=True, detection_limit_fn=None,
+                              *, scattering_model="ge"):
     """Evaluate both grids, save numerical CSVs, optionally display figures.
 
     No PNG or PDF files are produced by this analysis module.
@@ -136,13 +137,25 @@ def run_parameter_sensitivity(case_ids=None, k_values=None, plot_k=1e-4,
         raise ValueError("plot_k must be in k_values or None")
     if top_n < 1:
         raise ValueError("top_n must be positive")
-    output_dir = Path(output_dir) if output_dir is not None else (
-        analysis_DIR / "parameter_sensitivity_results")
+    if output_dir is None:
+        output_dir = analysis_DIR / "parameter_sensitivity_results"
+        if scattering_model != "ge":
+            output_dir = output_dir / scattering_model
+    output_dir = Path(output_dir)
+    if scattering_model not in metrics.BLOOD_SCATTERING_MODELS:
+        raise ValueError(f"Unknown blood scattering model: {scattering_model}")
+
     output_dir.mkdir(parents=True, exist_ok=True)
+    tag = output_dir / "blood_model.txt"
+    if tag.exists() and tag.read_text().strip() != scattering_model:
+        raise ValueError("Choose a separate output directory for each blood law")
+    if not tag.exists() and scattering_model != "ge" and any(output_dir.glob("scenario_winners_*.csv")):
+        raise ValueError("Cannot replace untagged scenario tables with a new blood law")
+    tag.write_text(scattering_model + "\n")
     full_rows, restricted_rows = [], []
 
     for case_id in case_ids:
-        data = metrics.load_case_metrics(case_id)
+        data = metrics.load_case_metrics(case_id, scattering_model=scattering_model)
         glucose = data["dA_dCg_total"]
         water_errors = {W: metrics.water_detection_error(W, case_id, data=data)
                         for W in water_values}
@@ -176,18 +189,58 @@ def run_parameter_sensitivity(case_ids=None, k_values=None, plot_k=1e-4,
     region = candidate_region(restricted, output_dir)
     if show:
         plot_winner_frequency(
-            counts_full, top_n, title="Most frequently optimal configurations (full spectrum)"
+            counts_full, top_n, title=f"{scattering_model}: Most frequently optimal configurations (full spectrum)"
         )
         plot_winner_frequency(
             counts_restricted, top_n,
-            title=f"Most frequently optimal configurations (>= {min_wavelength_nm:g} nm)"
+            title=f"{scattering_model}: Most frequently optimal configurations (>= {min_wavelength_nm:g} nm)"
         )
         if plot_k is not None:
-            plot_heatmaps(full, plot_k)
+            for fig in plot_heatmaps(full, plot_k):
+                fig.axes[0].set_title(scattering_model + ": " + fig.axes[0].get_title())
         plt.show()
     return {"full": full, "restricted": restricted, "counts_full": counts_full,
             "counts_restricted": counts_restricted, "region": region}
 
 
+def run_scattering_comparison(scattering_models=None, *,
+                              output_dir=None, show=True, **kwargs):
+    """Repeat the same sweep per model; retain separate, comparable results."""
+    from photon_sim.sim_metrics import BLOOD_SCATTERING_MODELS
+    models = BLOOD_SCATTERING_MODELS if scattering_models is None else tuple(scattering_models)
+    if not models or len(set(models)) != len(models) or any(
+            model not in BLOOD_SCATTERING_MODELS for model in models):
+        raise ValueError("Supply unique, supported scattering models")
+    root = Path(output_dir) if output_dir is not None else (
+        analysis_DIR / "parameter_sensitivity_results" / "blood_scattering_models")
+    root.mkdir(parents=True, exist_ok=True)
+    results = {}
+    for model in models:
+        print(f"\n=== Blood scattering model: {model} ===")
+        results[model] = run_parameter_sensitivity(
+            scattering_model=model, output_dir=root / model,
+            show=False, **kwargs)
+
+    combined = pd.concat([r["restricted"].assign(scattering_model=m)
+                          for m, r in results.items()], ignore_index=True)
+    combined.to_csv(root / "scenario_comparison.csv", index=False)
+    summary = pd.concat([r["region"].assign(scattering_model=m)
+                         for m, r in results.items()], ignore_index=True)
+    summary.to_csv(root / "region_comparison.csv", index=False)
+    print("\nModel-specific candidate regions:")
+    print(summary.to_string(index=False))
+    if show:
+        for model, result in results.items():
+            plot_winner_frequency(result["counts_restricted"],
+                                  top_n=kwargs.get("top_n", 10),
+                                  title=f"{model}: restricted-search winners")
+            plot_k = kwargs.get("plot_k", 1e-4)
+            if plot_k is not None:
+                for fig in plot_heatmaps(result["full"], plot_k):
+                    fig.axes[0].set_title(model + ": " + fig.axes[0].get_title())
+        plt.show()
+    return results
+
+
 if __name__ == "__main__":
-    run_parameter_sensitivity()
+    run_scattering_comparison(show=False)

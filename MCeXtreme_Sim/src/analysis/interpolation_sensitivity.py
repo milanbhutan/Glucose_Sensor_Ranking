@@ -8,8 +8,8 @@ from analysis.paper_metrics import rank, reference, compare, verify_baseline, ou
 INTERVALS = [(940, 1050), (980, 1040), (940, 1100)]
 
 
-def run(out):
-    baseline = reference()
+def run(out, *, scattering_model="ge", baseline=None):
+    baseline = reference(scattering_model) if baseline is None else baseline
     original = glucose_effects.dmu_a_dCg.copy(deep=True)
     slopes = {"original": original}
     for lo, hi in INTERVALS:
@@ -19,7 +19,7 @@ def run(out):
     pd.DataFrame(slopes).to_csv(out / "absorption_slopes.csv")
     rows = {key: [] for key in slopes}
     for case in sim_config.n_cases:
-        base = sim_metrics.load_case_metrics(case)
+        base = sim_metrics.load_case_metrics(case, scattering_model=scattering_model)
         jac = base["dA_dmu_a"]
         for key, slope in slopes.items():
             absorption = jac.mul(slope.loc[jac.index], axis=0)

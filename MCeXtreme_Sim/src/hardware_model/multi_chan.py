@@ -38,11 +38,11 @@ def combined_glucose_noise(w, snr):
 
 
 def run_multi_channel(case_id="D", wavelengths_list=None,
-                      sds_values=("SDS_1.7mm", "SDS_2.3mm"), *, k=1e-4):
+                      sds_values=("SDS_1.7mm", "SDS_2.3mm"), *, k=1e-4, scattering_model="ge"):
     """Evaluate three-channel cancellation and uncorrelated hardware noise."""
     if not np.isfinite(k) or k < 0:
         raise ValueError("K must be finite and nonnegative")
-    data = metrics.load_case_metrics(case_id)
+    data = metrics.load_case_metrics(case_id, scattering_model=scattering_model)
     snr_df = hardware.signal_to_noise(data, k)
     if wavelengths_list is None:
         wavelengths_list = wavelength_sets
@@ -67,7 +67,7 @@ def run_multi_channel(case_id="D", wavelengths_list=None,
             snr = snr_df.loc[wavelengths, sds].to_numpy()
             absorbance_noise, glucose_noise = combined_glucose_noise(w, snr)
 
-            print(f"Case {case_id}, {sds}, K = {k:.2g}")
+            print(f"Case {case_id} ({scattering_model}), {sds}, K = {k:.2g}")
             print("Wavelengths:", wavelengths)
             print("Sensitivity matrix:\n", S)
             print("Weight vector:", w)
@@ -77,7 +77,7 @@ def run_multi_channel(case_id="D", wavelengths_list=None,
             print(f"Combined RMS glucose-equivalent noise: {glucose_noise:.6g} mmol/L")
             print("Assumption: uncorrelated channel noise")
             print()
-            results.append({"case": case_id, "SDS": sds,
+            results.append({"scattering_model": scattering_model, "case": case_id, "SDS": sds,
                             "wavelengths": list(wavelengths), "S": S,
                             "weights": w, "S_combined": S_combined,
                             "k": k, "snr": snr,

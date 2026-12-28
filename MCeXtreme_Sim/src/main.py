@@ -52,12 +52,17 @@ def main(argv=None):
     convergence.add_argument("--sds", choices=list(config.sds_mm), default="SDS_2.9mm")
     commands.add_parser("boundary", help="Plot existing Ge refractive-index results")
 
-    paper = commands.add_parser("paper", help="Export manuscript frequency figure from saved CSVs")
+    paper = commands.add_parser("paper", help="Export the manuscript model comparison or a custom ranking")
     paper.add_argument("--results-dir")
     paper.add_argument("--output-dir")
     paper.add_argument("--min-wavelength", type=nonnegative, default=1000)
     paper.add_argument("--full", action="store_true", help="Export full-spectrum rather than restricted ranking")
 
+    for cmd in (rank, multi, metric, sens):
+        cmd.add_argument("--scattering-model", choices=("ge", "lapitan", "reduced_fixed_g"),
+                         default="ge", help="Dermal blood scattering law (legacy default: ge)")
+    study = commands.add_parser("blood-study", help="Recompute all three manuscript models offline")
+    study.add_argument("--output-dir", help="Fresh output folder, including publication figures")
     args = parser.parse_args(argv)
     if args.command is None:
         parser.print_help()
@@ -77,18 +82,22 @@ def main(argv=None):
         generate_simulations(args.mode, args.model,
                              case_id=None if args.case == "all" else args.case)
 
+    elif args.command == "blood-study":
+        from analysis.blood_model_study import run
+        run(args.output_dir)
+
     elif args.command == "rank":
         from hardware_model.single_chan import run_single_channel
         run_single_channel(case_id=args.case, k_values=args.k,
-                           delta_W=args.water, delta_B=args.blood, show=not args.no_show)
+                           scattering_model=args.scattering_model, delta_W=args.water, delta_B=args.blood, show=not args.no_show)
 
     elif args.command == "multichannel":
         from hardware_model.multi_chan import run_multi_channel
-        run_multi_channel(case_id=args.case)
+        run_multi_channel(case_id=args.case, scattering_model=args.scattering_model)
 
     elif args.command == "metrics":
         from photon_sim.sim_metrics import plot_metrics
-        plot_metrics(case_id=args.case)
+        plot_metrics(case_id=args.case, scattering_model=args.scattering_model)
 
     elif args.command == "sensitivity":
         if (args.case is not None or args.k is not None or args.min_wavelength != 1000) and not args.output_dir:
@@ -96,7 +105,7 @@ def main(argv=None):
         from analysis.param_sens import run_parameter_sensitivity
         plot_k = 1e-4 if args.k is None or 1e-4 in args.k else None
         run_parameter_sensitivity(case_ids=args.case, k_values=args.k,
-                                  plot_k=plot_k, min_wavelength_nm=args.min_wavelength,
+                                  plot_k=plot_k, scattering_model=args.scattering_model, min_wavelength_nm=args.min_wavelength,
                                   output_dir=args.output_dir, show=not args.no_show)
 
     elif args.command == "convergence":
@@ -110,6 +119,11 @@ def main(argv=None):
         plot_refractive_index()
 
     elif args.command == "paper":
+        if not args.full and args.min_wavelength == 1000:
+            from pathlib import Path
+            if args.results_dir is None or (Path(args.results_dir) / "scenario_comparison.csv").exists():
+                from journal_paper_plot import export_blood_model_figure, OUTPUT_DIR
+                return export_blood_model_figure(args.output_dir or OUTPUT_DIR, args.results_dir)
         from journal_paper_plot import export_parameter_sensitivity_figure
         export_parameter_sensitivity_figure(results_dir=args.results_dir,
                                             output_dir=args.output_dir,

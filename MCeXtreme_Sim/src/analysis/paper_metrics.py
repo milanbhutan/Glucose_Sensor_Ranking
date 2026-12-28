@@ -35,8 +35,13 @@ def output_folder():
     return prepare_output(parser.parse_args().output, module_name)
 
 
-def reference():
-    table = pd.read_csv(RESULTS / "scenario_winners_ge_1000nm.csv")
+def reference(scattering_model="ge"):
+    # Only the original law has authoritative precomputed reference rankings.
+    if scattering_model == "ge":
+        table = pd.read_csv(RESULTS / "scenario_winners_ge_1000nm.csv")
+    else:
+        table = pd.DataFrame(row for c in cfg.n_cases for row in rank(
+            c, metrics.load_case_metrics(c, scattering_model=scattering_model)))
     if len(table) != 625 or table.duplicated(KEY).any():
         raise ValueError("Expected 625 unique saved scenarios")
     return table
