@@ -8,9 +8,7 @@ The main design principle is to separate expensive photon transport from downstr
 
 ## Software architecture
 
-<img width="2387" height="991" alt="AdobeExpressPhotos_e7ca281f3eae45b68821c8a9fbf8b8a9_CopyEdited" src="https://github.com/user-attachments/assets/4eeb2a13-5e4d-4131-b16c-058025864460" />
-
-
+<img width="2340" height="968" alt="AdobeExpressPhotos_79f3de16e3234e9ea7a2ac7d98e2c5e0_CopyEdited" src="https://github.com/user-attachments/assets/682eaf18-c600-4191-904f-bcd5d3f4bbb0" />
 
 The workflow consists of four stages:
 
