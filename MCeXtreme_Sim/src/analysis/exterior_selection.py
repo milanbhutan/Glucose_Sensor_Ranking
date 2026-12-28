@@ -7,8 +7,8 @@ from analysis.paper_metrics import (KEY, PAIR, reference, compare, verify_baseli
 from photon_sim.sim_config import n_cases
 
 
-def run(out, variants=None):
-    saved = reference()
+def run(out, variants=None, *, scattering_model="ge", baseline=None):
+    saved = reference(scattering_model) if baseline is None else baseline
     if variants is None:
         variants = saved.assign(variant="full")
     variants = variants.loc[:, ["variant", *KEY, *PAIR, "score_mmol_L"]]
@@ -23,11 +23,11 @@ def run(out, variants=None):
         groups.append(df)
     active = pd.concat(groups)
     full = active.query("variant == 'full'")
-    # Derive the baseline split before evaluating its recurrence under omission.
-    if (full.groupby("exterior").SDS_mm.nunique() != 1).any():
-        raise ValueError("No unique selected spacing per exterior in the baseline")
-    target = full.groupby("exterior").SDS_mm.first()
-    active["matches"] = active.SDS_mm == active.exterior.map(target)
+    # Compare each scenario to its own full-batch spacing, allowing several
+    # spacings per exterior under the mixture laws.
+    active["matches"] = active.SDS_mm == active.SDS_mm_saved
+    active.groupby(["variant", "exterior", "SDS_mm"]).size().rename(
+        "scenarios").to_csv(out / "spacing_distribution.csv")
     counts = active.groupby(["variant", "exterior", *PAIR]).size().rename("scenarios")
     counts.to_csv(out / "exterior_counts.csv")
     counts.loc["full"].to_csv(out / "abstract_counts.csv")

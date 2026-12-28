@@ -12,7 +12,7 @@ from analysis.paper_metrics import output_folder
 
 
 
-def run(o):
+def run(o, *, scattering_model="ge", sweep=None):
 
     def save(name, x):
         pd.DataFrame(x).to_csv(o / (name + '.csv'), index=False)
@@ -20,14 +20,16 @@ def run(o):
     def same(a, b):
         np.testing.assert_allclose(a, b, atol=1e-12, rtol=1e-10, equal_nan=True)
     with (o / 'framework_output.txt').open('w', encoding='utf8') as f, contextlib.redirect_stdout(f):
-        r = par.run_parameter_sensitivity(output_dir=o, show=False)
-        m = multi.run_multi_channel('D', k=0.0001)
-    for name in ("candidate_region", "scenario_winners_full", "winner_counts_full",
-                 "scenario_winners_ge_1000nm", "winner_counts_ge_1000nm"):
-        p = analysis_DIR / "parameter_sensitivity_results" / (name + ".csv")
-        pd.testing.assert_frame_equal(pd.read_csv(o / p.name), pd.read_csv(p), check_exact=False, rtol=1e-10, atol=1e-12)
-    print('All five parameter-sweep tables match')
-    D = met.load_case_metrics('D')
+        r = sweep if sweep is not None else par.run_parameter_sensitivity(
+            output_dir=o, show=False, scattering_model=scattering_model)
+        m = multi.run_multi_channel('D', k=0.0001, scattering_model=scattering_model)
+    if scattering_model == "ge":
+        for name in ("candidate_region", "scenario_winners_full", "winner_counts_full",
+                     "scenario_winners_ge_1000nm", "winner_counts_ge_1000nm"):
+            p = analysis_DIR / "parameter_sensitivity_results" / (name + ".csv")
+            pd.testing.assert_frame_equal(pd.read_csv(o / p.name), pd.read_csv(p), check_exact=False, rtol=1e-10, atol=1e-12)
+        print('All five parameter-sweep tables match')
+    D = met.load_case_metrics('D', scattering_model=scattering_model)
     ans = []
     for rec in m:
         wave = rec['wavelengths']
@@ -40,7 +42,7 @@ def run(o):
         same(sigma, rec['absorbance_noise'])
         S = np.stack([f(D[k]) for k in ['dA_dCg_total', 'dA_dB', 'dA_dW']], axis=1)
         res = S.T @ weights - [1, 0, 0]
-        assert max(abs(res)) < 1e-07
+        np.testing.assert_allclose(res, 0, atol=3e-9)
         rms = np.sqrt(sum((x * x * y * y for x, y in zip(weights, sigma))))
         same(rms, rec['glucose_noise_mmol_L'])
         ans.append([col, *wave, *weights, *sigma, rms, *res])
@@ -54,16 +56,16 @@ def run(o):
     print('counts by blood', pd.crosstab(q.B, q.wavelength_nm))
     parts = []
     for c in cfg.n_cases:
-        d = met.load_case_metrics(c)
+        d = met.load_case_metrics(c, scattering_model=scattering_model)
         w = d['power_dB'].index
         paths = d['mean_path_derm']
         # Separate the two terms and check against the framework total.
         B1 = paths.mul((0.39 * exp.Bosschaart_2014_interp_oxy_ser + 0.61 * exp.Bosschaart_2014_interp_deoxy_ser - t.baseline_derm).loc[w], axis=0)
-        B2 = d['derm_dA_dmu_s'].mul(t.derm_mu_s_sim.loc[w] / 0.002, axis=0)
+        B2 = d['derm_dA_dmu_s'].mul(met.blood_scattering_derivative(scattering_model).loc[w], axis=0)
         same(B1 + B2, d['dA_dB'])
         W = sum((d['mean_path_' + l].mul((exp.Fewell_2019_interp_ser - v).loc[w], axis=0) for l, v in [('epi', t.baseline_epi), ('derm', t.baseline_derm), ('sub', t.baseline_zero)]))
         same(W, d['dA_dW'])
-        for a, b in [(1020, 1.7), (1050, 0.5), (1100, 1.4), (1110, 1.4), (1370, 4.1)]:
+        for a, b in [(1050, 0.8), (1100, 0.5), (1020, 1.7), (1050, 0.5), (1100, 1.4), (1110, 1.4), (1370, 4.1)]:
             k = 'SDS_' + str(b) + 'mm'
             parts.append([c, a, b, *[v.loc[a, k] for v in [d['dA_dCg_total'], B1, B2, d['dA_dB'], W, d['power_dB']]]])
     save('components', pd.DataFrame(parts, columns='case nm sds G Babs Bscat B W dB'.split()))

@@ -65,9 +65,9 @@ def plot_detection_limits(case_id, C_gmin, C_gmin_tot):
 
 
 def run_single_channel(case_id="D", k_values=None, delta_W=0.01,
-                       delta_B=0.001, show=True):
+                       delta_B=0.001, show=True, *, scattering_model="ge"):
     """Load one case and report optimum configurations across selected K values."""
-    data = metrics.load_case_metrics(case_id)
+    data = metrics.load_case_metrics(case_id, scattering_model=scattering_model)
     k_values = list(hardware.k_fluc if k_values is None else k_values)
     if not k_values:
         raise ValueError("Supply at least one K value")
@@ -83,10 +83,10 @@ def run_single_channel(case_id="D", k_values=None, delta_W=0.01,
         rows.append(_best_configuration(C_gmin[k], SNR_by_k[k], data, k, False))
         rows.append(_best_configuration(C_gmin_tot[k], SNR_by_k[k], data, k, True))
 
-    summary = pd.DataFrame(rows)
+    summary = pd.DataFrame(rows).assign(scattering_model=scattering_model)
     for confounders in (False, True):
         label = "with" if confounders else "without"
-        print(f"\nCase {case_id}: Optimal configurations {label} confounders")
+        print(f"\nCase {case_id} ({scattering_model}): Optimal configurations {label} confounders")
         print(summary.loc[summary.confounders == confounders]
               .drop(columns="confounders").to_string(index=False))
 

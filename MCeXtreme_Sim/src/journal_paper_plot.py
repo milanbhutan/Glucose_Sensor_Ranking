@@ -202,66 +202,112 @@ def export_optical_properties_figure(output_dir=OUTPUT_DIR):
         return _save(fig, output_dir, "optical_properties_optional.pdf")
 
 
+# Pairs and counts are always read from the same tagged, restricted sweep.
+LAW_LABELS = {"ge": "Proportional", "lapitan": "Raw mixture",
+              "reduced_fixed_g": "Reduced mixture"}
+LAW_COLORS = ("#3A527B", "#00776B", "#A24219")
+
+
+def _study_tables(results_dir=None):
+    from analysis.paper_metrics import PAPER_RESULTS, KEY
+    from analysis.param_sens import run_scattering_comparison
+    import tempfile
+    if results_dir is None:
+        root = PAPER_RESULTS / "blood_study"
+        marker = root / "COMPLETE.txt"
+        if not marker.exists() or not marker.read_text().startswith("Completed"):
+            # A standalone figure export needs only the saved means.
+            with tempfile.TemporaryDirectory() as folder:
+                run_scattering_comparison(output_dir=folder, show=False)
+                return _study_tables(folder)
+    else:
+        root = Path(results_dir)
+    table = pd.read_csv(root / "scenario_comparison.csv")
+    if set(table.scattering_model) != set(LAW_LABELS):
+        raise ValueError("Need the three restricted blood-law rankings")
+    result = []
+    for law in LAW_LABELS:
+        f = table.loc[table.scattering_model == law].drop(columns="scattering_model")
+        if len(f) != 625 or f.duplicated(KEY).any() or f.wavelength_nm.min() < 1000:
+            raise ValueError(f"Unexpected restricted scenarios for {law}")
+        if (root / law / "blood_model.txt").read_text().strip() != law:
+            raise ValueError("Incompatible model directory")
+        pd.testing.assert_frame_equal(f.reset_index(drop=True),
+            pd.read_csv(root / law / "scenario_winners_ge_1000nm.csv"))
+        if result:
+            pd.testing.assert_frame_equal(f[KEY].reset_index(drop=True), result[0][KEY])
+        result.append(f.reset_index(drop=True))
+    return result
+
+
 def export_graphical_abstract(output_dir=OUTPUT_DIR, results_dir=None):
-    """Counts of selected designs in the restricted, both-perturbations-active subset."""
-    folder = (Path(results_dir) if results_dir is not None else
-              analysis_DIR / "parameter_sensitivity_results")
-    df = pd.read_csv(folder / "scenario_winners_ge_1000nm.csv")
-    keys = ["case", "K", "B", "W"]
-    if df.duplicated(keys).any() or len(df) != 625 or df[keys + ["SDS_mm", "wavelength_nm"]].isna().any().any():
-        raise ValueError("Expected one restricted result per scenario in the five-case study.")
-    selected = df.loc[(df.B > 0) & (df.W > 0)].copy()
-    selected["exterior"] = selected["case"].map(
-        {k: v["background_n"] for k, v in config.n_cases.items()})
-    if len(selected) != 400 or selected.exterior.isna().any():
-        raise ValueError("Check the 400 scenarios with both perturbations active.")
-    counts = selected.groupby(["wavelength_nm", "exterior"]).size().unstack(fill_value=0)
-    colors = ["#086769", "#A6461B"]
-    ink = "#162F42"
+    """Absolute counts for each law on the same doubly active scenario subset."""
+    from matplotlib.colors import to_rgb
+    tables = _study_tables(results_dir)
+    groups = [d.query("B > 0 and W > 0") for d in tables]
+    counts = pd.concat([d.SDS_mm.value_counts() for d in groups], axis=1).fillna(0).astype(int).sort_index()
+    if not counts.sum().eq(400).all():
+        raise ValueError("Expected 400 scenarios with both perturbations")
+    ink = "#153646"
     with plt.rc_context(STYLE):
-        fig, axes = plt.subplots(1, 2, figsize=(3.06, 1.88), sharey=True)
-        fig.subplots_adjust(left=.184, right=.983, bottom=.221, top=.665, wspace=.16)
-        fig.text(.5, .969, "Selected designs by exterior index", ha="center", va="top",
-                 fontsize=10, color=ink, weight="bold")
-        fig.text(.5, .88, f"{len(selected)} scenarios with blood and water changes",
-                 ha="center", va="top", fontsize=7.75, color=ink)
-        ymax = counts.to_numpy().max()
-        for ax, ext, label, color in zip(axes, (1.0, 1.4), ("Air", "Matched"), colors):
-            sub = selected.loc[selected.exterior == ext]
-            if sub.SDS_mm.nunique() != 1:
-                raise ValueError("This graphic requires a single selected spacing per exterior.")
-            sds = sub.SDS_mm.iloc[0]
-            vals = counts[ext].values
-            rows = np.arange(len(vals))
-            ax.barh(rows, vals, color=color, height=.62)
-            for row, n in enumerate(vals):
-                if n:
-                    ax.text(n + .035*ymax, row, str(n), va="center", color=ink,
-                            fontsize=8, weight="bold")
-            ax.set_yticks(rows, [f"{v:g}" for v in counts.index])
-            ax.tick_params(axis="y", length=0, pad=3, colors=ink, labelsize=8)
-            ax.set_ylim(len(vals)-.5, -.5)
-            ax.set_xlim(0, ymax * 1.30)
-            ax.set_xticks([])
-            ax.spines[["top", "right", "bottom"]].set_visible(False)
-            ax.spines["left"].set_color("#91a7ad")
-            ax.set_title(f"{label} ({ext:.1f})\n{sds:.1f} mm spacing", fontsize=8.1,
-                         color=color, weight="bold", pad=3)
-        fig.text(.106, .69, "nm", color=ink, ha="center", fontsize=8, weight="bold")
-        fig.text(.5, .132, "Number of scenarios", color=ink,
-                 ha="center", fontsize=7.6)
-        fig.text(.5, .032, "1000–1700 nm search, selected pairs only", ha="center",
-                 fontsize=7.3, color="#425563")
+        fig, ax = plt.subplots(figsize=(3.21, 1.89))
+        fig.subplots_adjust(left=.342, right=.99, top=.71, bottom=.245)
+        fig.text(.5, .90, "Which spacing minimizes the score?", ha="center",
+                 color=ink, weight="bold", fontsize=9.6)
+        fig.text(.5, .78, "400 scenarios with blood and water changes",
+                 ha="center", fontsize=8.1, color=ink)
+        rgb = np.asarray([to_rgb(c) for c in LAW_COLORS])[:, None, :]
+        values = counts.to_numpy().T
+        intensity = np.where(values == 0, .045, .28 + .72 * values / 400)
+        ax.imshow(1 - (1-rgb)*intensity[:, :, None], aspect="auto")
+        for (row, col), n in np.ndenumerate(values):
+            ax.text(col, row, str(n) if n else "–", ha="center", va="center",
+                    color="white" if intensity[row, col] > .59 else ink,
+                    fontsize=8.7, weight="bold" if n else "normal")
+        for i in range(1, len(counts)):
+            ax.axvline(i-.5, color="white", lw=1.6)
+        for i in (0.5, 1.5):
+            ax.axhline(i, color="white", lw=1.6)
+        ax.set_yticks(range(3), ["Proportional", "Raw mixture", "Reduced mix."])
+        ax.set_xticks(range(len(counts)), [f"{s:.1f}" for s in counts.index])
+        ax.tick_params(length=0, colors=ink, labelsize=8, pad=3)
+        ax.spines[:].set_visible(False)
+        fig.text(.5, .037, "Source–detector spacing (mm)", ha="center",
+                 color=ink, fontsize=8.3, weight="bold")
         return _save(fig, output_dir, "graphical_abstract.pdf")
 
 
+def export_blood_model_figure(output_dir=OUTPUT_DIR, results_dir=None):
+    """Top four joint pairs per law on a common count scale."""
+    tables = _study_tables(results_dir)
+    with plt.rc_context(STYLE):
+        fig, axes = plt.subplots(3, 1, figsize=(3.47, 3.39), sharex=True)
+        fig.subplots_adjust(left=.226, right=.96, top=.929, bottom=.132, hspace=.55)
+        for ax, df, label, color in zip(axes, tables, LAW_LABELS.values(), LAW_COLORS):
+            top = (df.groupby(["wavelength_nm", "SDS_mm"]).size().sort_values(
+                ascending=False, kind="stable").head(4))
+            y = np.arange(len(top))
+            bars = ax.barh(y, top.values, color=color, height=.67)
+            ax.bar_label(bars, padding=3, fontsize=8)
+            ax.set_yticks(y, [f"{nm:g} / {mm:.1f}" for nm, mm in top.index], fontsize=8)
+            ax.invert_yaxis()
+            ax.set_title(label, loc="left", color=color, weight="bold", pad=3, fontsize=8.6)
+            ax.set_axisbelow(True)
+            ax.grid(axis="x", color="#d7dfe4", linewidth=.55)
+            ax.spines[:].set_visible(False)
+            ax.tick_params(length=0)
+        ax.set_xlim(0, max(a.dataLim.xmax for a in axes)*1.16)
+        ax.set_xlabel("Selected scenarios (out of 625)", labelpad=2)
+        fig.text(.20, .945, "nm / mm", ha="right", fontsize=8, weight="bold")
+        return _save(fig, output_dir, "blood_model_winners.pdf")
 
-def export_all_figures(output_dir=OUTPUT_DIR, *, include_optional=False):
+
+def export_all_figures(output_dir=OUTPUT_DIR, *, include_optional=False, results_dir=None):
     """Export proposed manuscript figures; missing data raise instead of fabricating plots."""
-    paths = [export_graphical_abstract(output_dir), export_convergence_figure(output_dir),
+    paths = [export_graphical_abstract(output_dir, results_dir), export_convergence_figure(output_dir),
              export_ge_benchmark_figure(output_dir),
              export_refractive_index_figure(output_dir),
-             export_parameter_sensitivity_figure(output_dir=output_dir)]
+             export_blood_model_figure(output_dir, results_dir)]
     if include_optional:
         paths.extend([export_optical_properties_figure(output_dir),
                       export_parameter_sensitivity_figure(output_dir=output_dir, min_wavelength_nm=None)])
@@ -272,7 +318,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, default=OUTPUT_DIR)
     parser.add_argument("--include-optional", action="store_true")
+    parser.add_argument("--results-dir", type=Path, help="Three-law study directory")
     args = parser.parse_args()
-    export_all_figures(args.output_dir, include_optional=args.include_optional)
+    export_all_figures(args.output_dir, include_optional=args.include_optional, results_dir=args.results_dir)
 
 

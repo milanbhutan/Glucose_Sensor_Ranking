@@ -4,6 +4,7 @@ import matplotlib.pyplot as plt
 
 import tissue_model.tissue_params as params
 import tissue_model.layer_calc as calc
+import tissue_model.exp_data as exp
 import photon_sim.sim_config as config
 from paths import hardware_DIR
 
@@ -100,12 +101,50 @@ def water_interference_calc(case_id="D", *, data=None):
     return dA_dW_df
 
 ## ======= BLOOD INTERFERENCE ========
-# Calculate Blood Interference per layer, following Ge 2025
+BLOOD_SCATTERING_MODELS = ("ge", "lapitan", "reduced_fixed_g")
+
+
+def blood_scattering_derivative(scattering_model="ge"):
+    """Local dermal scattering derivative at the existing baseline.
+
+    Both mixture variants retain the simulated phase function. The reduced
+    variant mixes transport scattering and converts using fixed dermal g.
+    Neither is a validated model of changing anisotropy.
+    """
+    B = params.derm_Jacques["blood"]
+    if not 0 < B < 1:
+        raise ValueError("Expected a positive dermal blood fraction below one")
+    mu_s = params.derm_mu_s_sim
+    if scattering_model == "ge":
+        return mu_s / B
+    if scattering_model not in BLOOD_SCATTERING_MODELS:
+        raise ValueError(f"Unknown blood scattering model: {scattering_model}")
+
+    # Bosschaart 2014 compiled whole-blood scattering and anisotropy.
+    blood = exp.df_Bosschaart_2014.set_index("wavelength_nm")
+    mu_blood = blood["mu_s_compiled_oxy_mm-1"]
+    if scattering_model == "reduced_fixed_g":
+        mu_blood = mu_blood * (1 - blood["g_compiled_oxy"])
+    mu_blood = (mu_blood.reindex(mu_blood.index.union(mu_s.index))
+                .sort_index().interpolate(method="index", limit_area="inside")
+                .reindex(mu_s.index))
+    if scattering_model == "reduced_fixed_g":
+        mu_blood = mu_blood / (1 - params.derm_g_sim.reindex(mu_s.index))
+    if not np.isfinite(mu_blood).all():
+        raise ValueError("Missing or invalid whole-blood scattering data")
+
+    # Volume mixture, calibrated to the existing dermal baseline.
+    return (mu_blood - mu_s) / (1 - B)
+
+
+# The absorption step displaces residual tissue under every scattering law.
 # 50% increase in blood volume so multiply original blood fraction by 1.5
 
-def blood_interference_calc(case_id="D", *, data=None):
+def blood_interference_calc(case_id="D", *, data=None, scattering_model=None):
     if data is None:
         data = load_simulation_data(case_id)
+    if scattering_model is None:
+        scattering_model = data.get("blood_scattering_model", "ge")
 
     mean_path_derm_df = data["mean_path_derm"]
     derm_dA_dmu_s = data["derm_dA_dmu_s"]
@@ -124,8 +163,7 @@ def blood_interference_calc(case_id="D", *, data=None):
         ).mu_a) / (0.5 * params.derm_Jacques["blood"])
 
 
-    # From Ge 2025: dmu_s/dB = mu_s / B
-    derm_dmu_s_dB = params.derm_mu_s_sim / params.derm_Jacques["blood"]
+    derm_dmu_s_dB = blood_scattering_derivative(scattering_model)
 
 
     # chain rule: dA/dB = (dA/dmu_a * dmu_a/dB) + (dA/dmu_s * dmu_s/dB)
@@ -148,10 +186,12 @@ def blood_interference_calc(case_id="D", *, data=None):
     dA_dB_df = derm_dA_dB_dmu_a + derm_dA_dB_dmu_s
     return dA_dB_df
 
-def load_case_metrics(case_id="D"):
+def load_case_metrics(case_id="D", *, scattering_model="ge"):
     data = load_simulation_data(case_id)
     data["dA_dW"] = water_interference_calc(case_id, data=data)
-    data["dA_dB"] = blood_interference_calc(case_id, data=data)
+    data["dA_dB"] = blood_interference_calc(
+        case_id, data=data, scattering_model=scattering_model)
+    data["blood_scattering_model"] = scattering_model
     return data
 
 
@@ -165,19 +205,26 @@ def water_detection_error(delta_W, case_id="D", *, data=None):
     return dA_dW_df * delta_W / data["dA_dCg_total"]
 
 
-def blood_detection_error(delta_B, case_id="D", *, data=None):
+def blood_detection_error(delta_B, case_id="D", *, data=None,
+                          scattering_model=None):
     if data is None:
         data = load_simulation_data(case_id)
-    if "dA_dB" in data:
+    cached_model = data.get("blood_scattering_model", "ge")
+    if scattering_model is None:
+        scattering_model = cached_model
+    if scattering_model not in BLOOD_SCATTERING_MODELS:
+        raise ValueError(f"Unknown blood scattering model: {scattering_model}")
+    if "dA_dB" in data and cached_model == scattering_model:
         dA_dB_df = data["dA_dB"]
     else:
-        dA_dB_df = blood_interference_calc(case_id, data=data)
+        dA_dB_df = blood_interference_calc(
+            case_id, data=data, scattering_model=scattering_model)
     return dA_dB_df * delta_B / data["dA_dCg_total"]
 
 
 ## ============== PLOTTING ==============
-def plot_metrics(case_id="D"):
-    data = load_case_metrics(case_id)
+def plot_metrics(case_id="D", *, scattering_model="ge"):
+    data = load_case_metrics(case_id, scattering_model=scattering_model)
     E_water = water_detection_error(0.01, case_id, data=data)
     E_blood = blood_detection_error(0.001, case_id, data=data)
 
@@ -272,7 +319,7 @@ def plot_metrics(case_id="D"):
 
 
     E_blood.plot(ax=ax_metric[1, 2], legend=False)
-    ax_metric[1, 2].set_title("Blood Interference")
+    ax_metric[1, 2].set_title(f"Blood Interference ({scattering_model})")
     ax_metric[1, 2].set_xlabel("Wavelength (nm)", fontsize=18)
     ax_metric[1, 2].set_ylabel("$E_{blood}$", fontsize=18)
 
