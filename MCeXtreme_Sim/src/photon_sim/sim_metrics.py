@@ -1,134 +1,186 @@
 import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+
 import tissue_model.tissue_params as params
 import tissue_model.layer_calc as calc
-import matplotlib.pyplot as plt
-import numpy as np
+import photon_sim.sim_config as config
 from paths import hardware_DIR
 
-mean_path_epi_df = pd.read_csv(hardware_DIR / "sensor_results" / "mean_metrics"/ "Metric_Mean_mean_path_epi.csv", index_col = "Wavelength (nm)")
-mean_path_derm_df = pd.read_csv(hardware_DIR / "sensor_results"  / "mean_metrics"/ "Metric_Mean_mean_path_derm.csv", index_col = "Wavelength (nm)")
-mean_path_sub_df = pd.read_csv(hardware_DIR / "sensor_results"  / "mean_metrics"/ "Metric_Mean_mean_path_sub.csv", index_col = "Wavelength (nm)")
 
-derm_dA_dmu_s = pd.read_csv(hardware_DIR / "sensor_results"  / "mean_metrics"/ "Metric_Mean_derm_dA_dmu_s.csv", index_col = "Wavelength (nm)")
+def load_simulation_data(case_id="D"):
+    case = config.n_cases[case_id]
 
-dA_dmu_a_df = pd.read_csv(hardware_DIR / "sensor_results"  / "mean_metrics"/ "Metric_Mean_dA_dmu_a.csv", index_col = "Wavelength (nm)")
-dA_dmu_s_df = pd.read_csv(hardware_DIR / "sensor_results"  / "mean_metrics"/ "Metric_Mean_dA_dmu_s.csv", index_col = "Wavelength (nm)")
-dA_dCg_mu_a_df = pd.read_csv(hardware_DIR / "sensor_results"  / "mean_metrics"/ "Metric_Mean_dA_dCg_mu_a.csv", index_col = "Wavelength (nm)")
-dA_dCg_mu_s_df = pd.read_csv(hardware_DIR / "sensor_results"  / "mean_metrics"/ "Metric_Mean_dA_dCg_mu_s.csv", index_col = "Wavelength (nm)")
-dA_dCg_df = pd.read_csv(hardware_DIR / "sensor_results"  / "mean_metrics"/ "Metric_Mean_dA_dCg_total.csv", index_col = "Wavelength (nm)")
-beta_derm_df = 100 * pd.read_csv(hardware_DIR / "sensor_results"  / "mean_metrics"/ "Metric_Mean_beta_derm.csv", index_col = "Wavelength (nm)")
-power_dB_df = pd.read_csv(hardware_DIR / "sensor_results"  / "mean_metrics"/ "Metric_Mean_power_dB.csv", index_col = "Wavelength (nm)")
+    results_DIR = (
+        hardware_DIR
+        / "sensor_results_refractive_index"
+        / f"epi_n_{case['epi_n']:.3f}_background_n_{case['background_n']:.1f}"
+        / "mean_metrics"
+    )
 
-## ======= WATER INTEFERENCE ========
-dW = 0.05
-epi_dmu_a_dW = (
-    - params.epi_mu_a_sim 
-    + calc.layer(
-        params.epi_Jacques["blood"], 
-        params.epi_Jacques["oxygen_saturation"], 
-        params.epi_Jacques["water"] + dW, 
-        params.epi_Jacques["fat"], 
-        params.epi_Jacques["melanosome"],
-        params.baseline_epi,
-        "epidermis"
-    ).mu_a) / dW
+    return {
+        key: pd.read_csv(
+            results_DIR / f"Metric_Mean_{key}.csv",
+            index_col="Wavelength (nm)"
+        )
+        for key in config.metric_names
+    }
 
-derm_dmu_a_dW = (
-    - params.derm_mu_a_sim 
-    + calc.layer(
-        params.derm_Jacques["blood"], 
-        params.derm_Jacques["oxygen_saturation"], 
-        params.derm_Jacques["water"] + dW, 
-        params.derm_Jacques["fat"], 
-        params.derm_Jacques["melanosome"],
-        params.baseline_derm,
-        "dermis"
-    ).mu_a) / dW
 
-sub_dmu_a_dW = (
-    - params.sub_mu_a_sim 
-    + calc.layer(
-        params.sub_Ganesan["blood"], 
-        params.sub_Ganesan["oxygen_saturation"], 
-        params.sub_Ganesan["water"] + dW, 
-        params.sub_Ganesan["fat"], 
-        params.sub_Ganesan["melanosome"],
-        params.baseline_zero, # No baseline applied by Lapitan 2024
-        "subcutaneous"
-    ).mu_a) / dW
+## ======= WATER INTERFERENCE ========
+def water_interference_calc(case_id="D", *, data=None):
+    # Pass the already-loaded data for this case to avoid reading CSVs again.
+    if data is None:
+        data = load_simulation_data(case_id)
 
-# chain rule: dA/dW = dA/dmu_a * dmu_a/dW
-epi_dmu_a_dW = epi_dmu_a_dW.reindex(
-    mean_path_epi_df.index
-)
+    mean_path_epi_df = data["mean_path_epi"]
+    mean_path_derm_df = data["mean_path_derm"]
+    mean_path_sub_df = data["mean_path_sub"]
 
-derm_dmu_a_dW = derm_dmu_a_dW.reindex(
-    mean_path_derm_df.index
-)
+    dW = 0.05
+    epi_dmu_a_dW = (
+        - params.epi_mu_a_sim 
+        + calc.layer(
+            params.epi_Jacques["blood"], 
+            params.epi_Jacques["oxygen_saturation"], 
+            params.epi_Jacques["water"] + dW, 
+            params.epi_Jacques["fat"], 
+            params.epi_Jacques["melanosome"],
+            params.baseline_epi,
+            "epidermis"
+        ).mu_a) / dW
 
-sub_dmu_a_dW = sub_dmu_a_dW.reindex(
-    mean_path_sub_df.index
-)
+    derm_dmu_a_dW = (
+        - params.derm_mu_a_sim 
+        + calc.layer(
+            params.derm_Jacques["blood"], 
+            params.derm_Jacques["oxygen_saturation"], 
+            params.derm_Jacques["water"] + dW, 
+            params.derm_Jacques["fat"], 
+            params.derm_Jacques["melanosome"],
+            params.baseline_derm,
+            "dermis"
+        ).mu_a) / dW
 
-epi_dA_dW = mean_path_epi_df.mul(
-    epi_dmu_a_dW,
-    axis = 0)
-derm_dA_dW = mean_path_derm_df.mul(
-    derm_dmu_a_dW,
-    axis = 0)
-sub_dA_dW = mean_path_sub_df.mul(
-    sub_dmu_a_dW,
-    axis = 0)
+    sub_dmu_a_dW = (
+        - params.sub_mu_a_sim 
+        + calc.layer(
+            params.sub_Ganesan["blood"], 
+            params.sub_Ganesan["oxygen_saturation"], 
+            params.sub_Ganesan["water"] + dW, 
+            params.sub_Ganesan["fat"], 
+            params.sub_Ganesan["melanosome"],
+            params.baseline_zero, # No baseline applied by Lapitan 2024
+            "subcutaneous"
+        ).mu_a) / dW
 
-dA_dW_df = epi_dA_dW + derm_dA_dW + sub_dA_dW
+    # chain rule: dA/dW = dA/dmu_a * dmu_a/dW
+    epi_dmu_a_dW = epi_dmu_a_dW.reindex(
+        mean_path_epi_df.index
+    )
+
+    derm_dmu_a_dW = derm_dmu_a_dW.reindex(
+        mean_path_derm_df.index
+    )
+
+    sub_dmu_a_dW = sub_dmu_a_dW.reindex(
+        mean_path_sub_df.index
+    )
+
+    epi_dA_dW = mean_path_epi_df.mul(
+        epi_dmu_a_dW,
+        axis = 0)
+    derm_dA_dW = mean_path_derm_df.mul(
+        derm_dmu_a_dW,
+        axis = 0)
+    sub_dA_dW = mean_path_sub_df.mul(
+        sub_dmu_a_dW,
+        axis = 0)
+    dA_dW_df = epi_dA_dW + derm_dA_dW + sub_dA_dW
+    return dA_dW_df
 
 ## ======= BLOOD INTERFERENCE ========
 # Calculate Blood Interference per layer, following Ge 2025
 # 50% increase in blood volume so multiply original blood fraction by 1.5
-B_multiplier = 1.50
 
-derm_dmu_a_dB = (
-    - params.derm_mu_a_sim 
-    + calc.layer(
-        params.derm_Jacques["blood"] * B_multiplier, 
-        params.derm_Jacques["oxygen_saturation"], 
-        params.derm_Jacques["water"], 
-        params.derm_Jacques["fat"], 
-        params.derm_Jacques["melanosome"],
-        params.baseline_derm,
-        "dermis"
-    ).mu_a) / (0.5 * params.derm_Jacques["blood"])
+def blood_interference_calc(case_id="D", *, data=None):
+    if data is None:
+        data = load_simulation_data(case_id)
+
+    mean_path_derm_df = data["mean_path_derm"]
+    derm_dA_dmu_s = data["derm_dA_dmu_s"]
+
+    B_multiplier = 1.50
+    derm_dmu_a_dB = (
+        - params.derm_mu_a_sim 
+        + calc.layer(
+            params.derm_Jacques["blood"] * B_multiplier, 
+            params.derm_Jacques["oxygen_saturation"], 
+            params.derm_Jacques["water"], 
+            params.derm_Jacques["fat"], 
+            params.derm_Jacques["melanosome"],
+            params.baseline_derm,
+            "dermis"
+        ).mu_a) / (0.5 * params.derm_Jacques["blood"])
 
 
-# From Ge 2025: dmu_s/dB = mu_s / B
-derm_dmu_s_dB = params.derm_mu_s_sim / params.derm_Jacques["blood"]
+    # From Ge 2025: dmu_s/dB = mu_s / B
+    derm_dmu_s_dB = params.derm_mu_s_sim / params.derm_Jacques["blood"]
 
 
-# chain rule: dA/dB = (dA/dmu_a * dmu_a/dB) + (dA/dmu_s * dmu_s/dB)
-derm_dmu_a_dB = derm_dmu_a_dB.reindex(
-    mean_path_derm_df.index
-)
+    # chain rule: dA/dB = (dA/dmu_a * dmu_a/dB) + (dA/dmu_s * dmu_s/dB)
+    derm_dmu_a_dB = derm_dmu_a_dB.reindex(
+        mean_path_derm_df.index
+    )
 
-derm_dmu_s_dB = derm_dmu_s_dB.reindex(
-    derm_dA_dmu_s.index
-)
+    derm_dmu_s_dB = derm_dmu_s_dB.reindex(
+        derm_dA_dmu_s.index
+    )
 
-derm_dA_dB_dmu_a = mean_path_derm_df.mul(
-    derm_dmu_a_dB,
-    axis = 0)
+    derm_dA_dB_dmu_a = mean_path_derm_df.mul(
+        derm_dmu_a_dB,
+        axis = 0)
 
-derm_dA_dB_dmu_s = derm_dA_dmu_s.mul(
-    derm_dmu_s_dB,
-    axis = 0)
+    derm_dA_dB_dmu_s = derm_dA_dmu_s.mul(
+        derm_dmu_s_dB,
+        axis = 0)
 
-dA_dB_df = derm_dA_dB_dmu_a + derm_dA_dB_dmu_s
+    dA_dB_df = derm_dA_dB_dmu_a + derm_dA_dB_dmu_s
+    return dA_dB_df
 
-# Glucose equivalent detection error
-E_blood = (dA_dB_df * 0.001) / dA_dCg_df
-E_water = (dA_dW_df * 0.01) / dA_dCg_df
+def load_case_metrics(case_id="D"):
+    data = load_simulation_data(case_id)
+    data["dA_dW"] = water_interference_calc(case_id, data=data)
+    data["dA_dB"] = blood_interference_calc(case_id, data=data)
+    return data
+
+
+def water_detection_error(delta_W, case_id="D", *, data=None):
+    if data is None:
+        data = load_simulation_data(case_id)
+    if "dA_dW" in data:
+        dA_dW_df = data["dA_dW"]
+    else:
+        dA_dW_df = water_interference_calc(case_id, data=data)
+    return dA_dW_df * delta_W / data["dA_dCg_total"]
+
+
+def blood_detection_error(delta_B, case_id="D", *, data=None):
+    if data is None:
+        data = load_simulation_data(case_id)
+    if "dA_dB" in data:
+        dA_dB_df = data["dA_dB"]
+    else:
+        dA_dB_df = blood_interference_calc(case_id, data=data)
+    return dA_dB_df * delta_B / data["dA_dCg_total"]
+
 
 ## ============== PLOTTING ==============
-if __name__ == "__main__":
+def plot_metrics(case_id="D"):
+    data = load_case_metrics(case_id)
+    E_water = water_detection_error(0.01, case_id, data=data)
+    E_blood = blood_detection_error(0.001, case_id, data=data)
+
     fig_gluc = plt.figure(layout="constrained")
     fig_gluc.get_layout_engine().set(
         hspace=0,
@@ -147,27 +199,27 @@ if __name__ == "__main__":
 
     axes_gluc[1, 2] = fig_gluc.add_subplot(gs[1:3, 2])
 
-    dA_dmu_a_df.plot(ax = axes_gluc[0, 0])
-    axes_gluc[0, 0].set_ylabel("$\delta A/\delta\mu_a$", fontsize = 18)
+    data["dA_dmu_a"].plot(ax = axes_gluc[0, 0])
+    axes_gluc[0, 0].set_ylabel(r"$\delta A/\delta\mu_a$", fontsize = 18)
     axes_gluc[0, 0].set_xlabel("")
     axes_gluc[0, 0].tick_params(axis = "x", labelbottom = False)
 
-    dA_dmu_s_df.plot(ax = axes_gluc[1, 0], legend = False)
-    axes_gluc[1, 0].set_ylabel("$\delta A/\delta\mu_s$", fontsize = 18)
+    data["dA_dmu_s"].plot(ax = axes_gluc[1, 0], legend = False)
+    axes_gluc[1, 0].set_ylabel(r"$\delta A/\delta\mu_s$", fontsize = 18)
     axes_gluc[1, 0].set_xlabel("Wavelength (nm)", fontsize = 18)
 
-    dA_dCg_mu_a_df.plot(ax = axes_gluc[0, 1], legend = False)
-    axes_gluc[0, 1].set_ylabel("$(\delta A/\delta\mu_a)*(d\mu_a /dC_g)$", fontsize = 18)
+    data["dA_dCg_mu_a"].plot(ax = axes_gluc[0, 1], legend = False)
+    axes_gluc[0, 1].set_ylabel(r"$(\delta A/\delta\mu_a)*(d\mu_a /dC_g)$", fontsize = 18)
     axes_gluc[0, 1].set_xlabel("")
     axes_gluc[0, 1].tick_params(axis = "x", labelbottom = False)
 
 
-    dA_dCg_mu_s_df.plot(ax = axes_gluc[1, 1], legend = False)
-    axes_gluc[1, 1].set_ylabel("$(\delta A/\delta\mu_s)*(d\mu_s /dC_g)$", fontsize = 18)
+    data["dA_dCg_mu_s"].plot(ax = axes_gluc[1, 1], legend = False)
+    axes_gluc[1, 1].set_ylabel(r"$(\delta A/\delta\mu_s)*(d\mu_s /dC_g)$", fontsize = 18)
     axes_gluc[1, 1].set_xlabel("Wavelength (nm)", fontsize = 18)
 
 
-    dA_dCg_df.plot(ax = axes_gluc[1, 2], legend = False)
+    data["dA_dCg_total"].plot(ax = axes_gluc[1, 2], legend = False)
     axes_gluc[1, 2].set_ylabel("$dA/dC_g$", fontsize = 18)
     axes_gluc[1, 2].set_xlabel("Wavelength (nm)", fontsize = 18)
 
@@ -194,35 +246,35 @@ if __name__ == "__main__":
 
     ax_metric[1, 2] = fig_metric.add_subplot(gs[1:3, 2])
 
-    dA_dCg_df.plot(ax = ax_metric[0, 0])
+    data["dA_dCg_total"].plot(ax = ax_metric[0, 0])
     ax_metric[0, 0].set_title("Glucose Sensitivity")
     ax_metric[0, 0].set_xlabel("")
     ax_metric[0, 0].set_ylabel("$dA/dC_g$", fontsize = 18)
     ax_metric[0, 0].tick_params(axis = "x", labelbottom = False)
 
-    beta_derm_df.plot(ax = ax_metric[1, 0], legend = False)
+    (100 * data["beta_derm"]).plot(ax = ax_metric[1, 0], legend = False)
     ax_metric[1, 0].set_title("Dermal Absorption Sensitivity")
     ax_metric[1, 0].set_xlabel("Wavelength (nm)", fontsize = 18)
     ax_metric[1, 0].set_ylabel("Dermal Path Fraction (%)", fontsize = 18)
 
 
-    power_dB_df.plot(ax = ax_metric[0, 1], legend = False)
+    data["power_dB"].plot(ax = ax_metric[0, 1], legend = False)
     ax_metric[0, 1].set_title("Detected Optical Power")
     ax_metric[0, 1].set_xlabel("")
     ax_metric[0, 1].set_ylabel("Power (dB)", fontsize = 18)
     ax_metric[0, 1].tick_params(axis = "x", labelbottom = False)
 
 
-    dA_dW_df.plot(ax = ax_metric[1, 1], legend = False)
+    E_water.plot(ax=ax_metric[1, 1], legend=False)
     ax_metric[1, 1].set_title("Water Interference")
-    ax_metric[1, 1].set_xlabel("Wavelength (nm)", fontsize = 18)
-    ax_metric[1, 1].set_ylabel("$dA/dW$", fontsize = 18)
+    ax_metric[1, 1].set_xlabel("Wavelength (nm)", fontsize=18)
+    ax_metric[1, 1].set_ylabel("$E_{water}$", fontsize=18)
 
 
-    dA_dB_df.plot(ax = ax_metric[1, 2], legend = False)
+    E_blood.plot(ax=ax_metric[1, 2], legend=False)
     ax_metric[1, 2].set_title("Blood Interference")
-    ax_metric[1, 2].set_xlabel("Wavelength (nm)", fontsize = 18)
-    ax_metric[1, 2].set_ylabel("$dA/dB$", fontsize = 18)
+    ax_metric[1, 2].set_xlabel("Wavelength (nm)", fontsize=18)
+    ax_metric[1, 2].set_ylabel("$E_{blood}$", fontsize=18)
 
 
     for ax in fig_metric.axes:
@@ -230,3 +282,6 @@ if __name__ == "__main__":
         ax.tick_params(axis = "both", labelsize = 18)
 
     plt.show()
+
+if __name__ == "__main__":
+    plot_metrics("D")

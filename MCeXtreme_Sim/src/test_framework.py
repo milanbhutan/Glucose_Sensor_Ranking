@@ -66,8 +66,8 @@ SCRIPTS = [
     "tissue_model/layer_calc.py",
     "tissue_model/tissue_params.py",
     "tissue_model/glucose_effects.py",
-    "analysis/error_analysis.py",
     "analysis/uncertainty_analysis.py",
+    "analysis/param_sens.py",
     "photon_sim/sim_config.py",
     "photon_sim/monte_carlo.py",
     "spectra_plots/600_1000nm.py",
@@ -109,24 +109,30 @@ def test_script_runs(script):
 
 GPU_TEST_DIR = Path(__file__).resolve().parent / "gpu_test_results"
 
-GPU_MODES = [
-    "sensor",
+SIM_MODES = [
     "convergence",
     "refractive_index"
 ]
 
+TISSUE_MODELS = [
+    "constituent",
+    "Ge"
+]
+
 @pytest.mark.gpu
-@pytest.mark.parametrize("mode", GPU_MODES)
-def test_gpu_simulation(mode, tmp_path):
+@pytest.mark.parametrize("mode", SIM_MODES)
+@pytest.mark.parametrize("tissue_model", TISSUE_MODELS)
+def test_gpu_simulation(mode, tissue_model):
 
     from photon_sim.sim_gen import generate_simulations
 
-    print(f"\nRunning GPU test: {mode}")
+    print(f"\nRunning GPU test: {mode} using {tissue_model} tissue model")
 
     generate_simulations(
         mode,
+        tissue_model,
         test_dir = GPU_TEST_DIR
     )
 
 
-    print(f"Test results saved to: {tmp_path}")
+    print(f"Test results saved to: {GPU_TEST_DIR}")

@@ -1,11 +1,10 @@
-"""Plot the results of sim_gen_refractive_index.py. Run directly in VS Code."""
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-results_DIR = Path(__file__).resolve().parent / "refractive_index_results"
+results_DIR = Path(__file__).resolve().parent / "refractive_index_results_Ge"
 photon_count = 10**7
 sds = "SDS_2.9mm"
 # Leave as None for the full wavelength sweep; use [1314, 1450] for that test.
@@ -26,8 +25,8 @@ metrics = {
     "beta_glass": ("Glass path fraction", "Fraction of total path (%)"),
     "mean_path_derm": ("Dermal mean path", "Path length (mm)"),
     "mean_path_sub": ("Subcutaneous mean path", "Path length (mm)"),
-    "dA_dmu_s_Yao": ("Scattering sensitivity", r"$\partial A/\partial\mu_s$ (mm)"),
-    "dA_dCg_total_Yao": ("Total glucose sensitivity", r"$dA/dC_g$ (L/mmol)"),
+    "dA_dmu_s": ("Scattering sensitivity", r"$\partial A/\partial\mu_s$ (mm)"),
+    "dA_dCg_total": ("Total glucose sensitivity", r"$dA/dC_g$ (L/mmol)"),
 }
 
 
@@ -38,8 +37,7 @@ def plot_refractive_index():
     expected_wavelengths = (sorted(list(range(1000, 1701, 10)) + [1314])
                             if wavelength_range is None else sorted(set(wavelength_range)))
     for i, (case, (epi_n, background_n)) in enumerate(cases.items()):
-        folder = (results_DIR / f"epi_n_{epi_n:.3f}_background_n_{background_n:.1f}"
-                  / f"photons_{photon_count}")
+        folder = results_DIR / f"epi_n_{epi_n:.3f}_background_n_{background_n:.1f}"
         if expected_wavelengths != sorted(list(range(1000, 1701, 10)) + [1314]):
             folder /= "wavelengths_" + "_".join(map(str, expected_wavelengths))
         # Only plot a case when all requested mean and error CSVs are present.
@@ -72,14 +70,14 @@ def plot_refractive_index():
 
     if not handles:
         plt.close(fig)
-        print("No completed cases to plot. Run sim_gen_refractive_index.py first, "
-              "or check photon_count and wavelength_range above.")
+        print("No completed cases to plot. Run generate_simulations('refractive_index') first, "
+              "or check results_DIR and wavelength_range above.")
         return
 
     for ax, (metric, (title, ylabel)) in zip(axes.flat, metrics.items()):
         ax.set(title=title, ylabel=ylabel)
         ax.grid(alpha=0.25)
-        if metric in ("dA_dmu_s_Yao", "dA_dCg_total_Yao"):
+        if metric in ("dA_dmu_s", "dA_dCg_total"):
             ax.axhline(0, color="0.4", linewidth=0.8, linestyle=":")
         if metric == "beta_glass":
             ax.set_ylim(0, 100)

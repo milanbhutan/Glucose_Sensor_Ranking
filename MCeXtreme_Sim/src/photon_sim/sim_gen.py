@@ -21,17 +21,18 @@ TissueParams = namedtuple(
     "TissueParams", ["glass", "epi", "derm", "sub"]
 )
 
-def optical_properties(wavelength, epi_n, background_n, photon_count, mode):
+def optical_properties(wavelength, epi_n, background_n, photon_count, tissue_model):
 
     config.background_n = background_n
     config.photon_count = photon_count
 
     # Select tissue model
-    if mode == "sensor":
+    if tissue_model == "constituent":
         tissue = params
-        epi_n = params.epi_n_sim
-    else:
+    elif tissue_model == "Ge":
         tissue = params_Ge
+    else:
+        raise ValueError("Invalid tissue model")
 
     return TissueParams(
         glass=OpticalParams(
@@ -60,43 +61,28 @@ def optical_properties(wavelength, epi_n, background_n, photon_count, mode):
         )
     )
 
-def generate_simulations(mode, test_dir=None):
+def generate_simulations(mode, tissue_model, test_dir=None):
+    if tissue_model == "constituent":
+        wavelength_range = range(600, 1701, 10)
 
-    if mode == "refractive_index":
-        n_cases = {
-            "A": {"epi_n": 1.370, "background_n": 1.0},
-            "B": {"epi_n": 1.370, "background_n": 1.4},
-            "C": {"epi_n": 1.466, "background_n": 1.0},
-            "D": {"epi_n": 1.466, "background_n": 1.4},
-            "E": {"epi_n": 1.400, "background_n": 1.4}
-        }
-        log_photon = [7]
+    elif tissue_model == "Ge":
         wavelength_range = sorted(
-        list(range(1000, 1701, 10)) + [1314]
-    )
+            list(range(1000, 1701, 10)) + [1314]
+        )
+
+    else:
+        raise ValueError("Invalid tissue model")
+    
+    if mode == "refractive_index":
+        n_cases = config.n_cases
+        log_photon = [7]
 
     elif mode == "convergence":
-        n_cases = {
-            "B": {"epi_n": 1.370, "background_n": 1.4}
-        }
+        n_cases = {"B": config.n_cases["B"]}
         log_photon = range(2,9)
-        wavelength_range = sorted(
-        list(range(1000, 1701, 10)) + [1314]
-    )
-
-    elif mode == "sensor":
-        n_cases = {
-            "default": {
-                "epi_n": params.epi_n_sim,
-                "background_n": 1.4
-            }
-        }
-        log_photon = [7]
-        wavelength_range = range(600, 1701, 10)
-        results_DIR = hardware_DIR/ "sensor_results"
+    
     else:
-        print("Invalid mode")
-        return
+        raise ValueError("Invalid mode")
     #Simulation testing mode for pytest
     if test_dir is not None:
 
@@ -123,6 +109,7 @@ def generate_simulations(mode, test_dir=None):
                 results_DIR = (
                     Path(test_dir)
                     / mode
+                    / tissue_model
                     / f"epi_n_{case['epi_n']:.3f}"
                     / f"background_n_{case['background_n']:.3f}"
                     / f"photons_{photon_count}"
@@ -134,9 +121,14 @@ def generate_simulations(mode, test_dir=None):
                     / f"photons_{photon_count}"
                 )
             elif mode == "refractive_index":
+                
+                if tissue_model == "constituent":
+                    root_DIR = hardware_DIR / "sensor_results_refractive_index"
+                else:
+                    root_DIR = validation_DIR / "refractive_index_results_Ge"
+                
                 results_DIR = (
-                    validation_DIR
-                    / "refractive_index_results"
+                    root_DIR
                     / f"epi_n_{case["epi_n"]:.3f}_background_n_{case["background_n"]:.1f}"
                 ) 
 
@@ -149,30 +141,13 @@ def generate_simulations(mode, test_dir=None):
 
             checkpoint_dir = results_DIR / "checkpoints"
             checkpoint_dir.mkdir(parents=True, exist_ok=True)
+
             batches = 2 if test_dir is not None else 5
             sds = config.sds_mm.keys()
 
-
-
             batch_metrics = {
-                "dA_dCg_total": [None] * batches,
-                "dA_dmu_a": [None] * batches,
-                "dA_dmu_s": [None] * batches,
-                "dA_dCg_mu_a": [None] * batches,
-                "dA_dCg_mu_s": [None] * batches,
-                "mean_path_glass": [None] * batches,
-                "mean_path_epi": [None] * batches,
-                "mean_path_derm": [None] * batches,
-                "mean_path_sub": [None] * batches,
-                "mean_path_total": [None] * batches,
-                "epi_dA_dmu_s": [None] * batches,
-                "derm_dA_dmu_s": [None] * batches,
-                "sub_dA_dmu_s": [None] * batches,
-                "beta_glass": [None] * batches,
-                "beta_epi": [None] * batches,
-                "beta_derm": [None] * batches,
-                "beta_sub": [None] * batches,
-                "power_dB": [None] * batches,
+                key: [None] * batches
+                for key in config.metric_names
             }
 
             mean_df = dict.fromkeys(batch_metrics, None)
@@ -212,14 +187,13 @@ def generate_simulations(mode, test_dir=None):
                         case["epi_n"],
                         case["background_n"],
                         photon_count,
-                        mode
+                        tissue_model
                     )
                     
                     # Following Yao 2018 for computing dA/dCg
                     baseline = mc.run_simulation(
                         *[list(layer) for layer in properties]
                     )
-
 
                     batch_dfs["dA_dmu_a"].loc[sim_wavelength_nm] = (
                         baseline["mean_path"]["derm_mean_path"]
@@ -282,7 +256,7 @@ def generate_simulations(mode, test_dir=None):
 
                     # Passing an open file avoids NumPy appending an extra .npz suffix.
                     with temp_checkpoint.open("wb") as f:
-                        np.savez(f, **rows)
+                        np.savez_compressed(f, **rows)
 
                     temp_checkpoint.replace(checkpoint)
 

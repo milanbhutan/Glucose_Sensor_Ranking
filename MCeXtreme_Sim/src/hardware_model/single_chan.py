@@ -1,170 +1,101 @@
 import pandas as pd
 import matplotlib.pyplot as plt
-import photon_sim.sim_metrics as metrics
 import numpy as np
+
+import photon_sim.sim_metrics as metrics
 import hardware_model.hardware as hardware
 
 
-## ======= GlUCOSE DETECTION LIMIT CALCULATION ========
-P_det = hardware.P_LED * 10**(metrics.power_dB_df / 10)
-
-responsivity = hardware.responsivity["responsivity_A_per_W"]
-responsivity = responsivity.reindex(P_det.index)
-
-I_det = P_det.mul(
-    responsivity, 
-    axis = 0)
-
-i_thermal = np.sqrt(4 * hardware.kB * hardware.T * hardware.bandwidth / hardware.R)
-i_dark = np.sqrt(2 * hardware.q * hardware.I_dark * hardware.bandwidth)
-i_shot = np.sqrt(2 * hardware.q * I_det * hardware.bandwidth)
+def single_channel_analysis(data, k):
+    """Hardware-limited glucose metric and SNR for one dataset and K."""
+    SNR = hardware.signal_to_noise(data, k)
+    C_gmin = 1 / (abs(data["dA_dCg_total"]) * SNR)
+    return C_gmin, SNR
 
 
-#For different values of LED flucuations
-C_gmin = []
-C_gmin_tot = []
-SNR_list = []
-
-for k in hardware.k_fluc:
-    i_noise = np.sqrt(i_thermal**2 + i_dark**2 + i_shot**2 + (k * I_det)**2) # Noise which accounts for a range of LED fluctation constants
-    SNR = abs(I_det) / i_noise
-    SNR_list.append(SNR)
-
-    # Glucose Detection Limit w/o confounders
-    C_gmin.append(1 / (abs(metrics.dA_dCg_df) * SNR))
-
-    # Glucose Detection Limit w/ confouders
-    C_gmin_tot.append(np.sqrt(C_gmin[-1]**2 + metrics.E_water**2 + metrics.E_blood**2))
-
-## ============== PLOTTING ==============
-if __name__ == "__main__":
-    fig_fluc = plt.figure(layout="constrained")
-    fig_fluc.suptitle("Effect of LED Intensity Fluctuations", fontsize = 18)
-    fig_fluc.get_layout_engine().set(
-        hspace=0,
-        h_pad=0.01
-    )
-    gs = fig_fluc.add_gridspec(4, 3)
-
-    ax_fluc = np.empty((2, 3), dtype=object)
-
-    ax_fluc[0, 0] = fig_fluc.add_subplot(gs[0:2, 0])
-    ax_fluc[0, 1] = fig_fluc.add_subplot(gs[0:2, 1])
-
-    ax_fluc[1, 0] = fig_fluc.add_subplot(gs[2:4, 0])
-    ax_fluc[1, 1] = fig_fluc.add_subplot(gs[2:4, 1])
-
-    ax_fluc[1, 2] = fig_fluc.add_subplot(gs[1:3, 2])
-
-    C_gmin_tot[0].plot(ax = ax_fluc[0, 0])
-    ax_fluc[0, 0].set_title("K = 0", fontsize = 18)
-    ax_fluc[0, 0].set_xlabel("")
-    ax_fluc[0, 0].set_ylabel("$C_{g,min}$", fontsize = 18)
-    ax_fluc[0, 0].tick_params(axis = "x", labelbottom = False)
-
-    C_gmin_tot[1].plot(ax = ax_fluc[1, 0], legend = False)
-    ax_fluc[1, 0].set_title("K = 1e-6", fontsize = 18)
-    ax_fluc[1, 0].set_xlabel("Wavelength (nm)", fontsize = 18)
-    ax_fluc[1, 0].set_ylabel("$C_{g,min}$", fontsize = 18)
+def glucose_detection_limit(data, k):
+    """Return the hardware-only metric DataFrame (used by param_sens.py)."""
+    C_gmin, _ = single_channel_analysis(data, k)
+    return C_gmin
 
 
+def _best_configuration(df, SNR, data, k, confounders):
+    candidates = df.where(np.isfinite(df) & (df > 0)).stack().dropna()
+    if candidates.empty:
+        raise ValueError(f"No valid sensor configuration for K={k:g}")
+    wavelength, sds = candidates.idxmin()
+    return {
+        "K": k,
+        "confounders": confounders,
+        "wavelength_nm": wavelength,
+        "SDS": sds,
+        "C_gmin_mmol_L": candidates.loc[(wavelength, sds)],
+        "SNR": SNR.loc[wavelength, sds],
+        "S_G": data["dA_dCg_total"].loc[wavelength, sds],
+        "S_B": data["dA_dB"].loc[wavelength, sds],
+        "S_W": data["dA_dW"].loc[wavelength, sds],
+    }
 
-    C_gmin_tot[2].plot(ax = ax_fluc[0, 1], legend = False)
-    ax_fluc[0, 1].set_title("K = 1e-5", fontsize = 18)
-    ax_fluc[0, 1].set_xlabel("")
-    ax_fluc[0, 1].tick_params(axis = "x", labelbottom = False)
 
-
-    C_gmin_tot[3].plot(ax = ax_fluc[1, 1], legend = False)
-    ax_fluc[1, 1].set_title("K = 1e-4", fontsize = 18)
-    ax_fluc[1, 1].set_xlabel("Wavelength (nm)", fontsize = 18)
-
-
-
-    C_gmin_tot[4].plot(ax = ax_fluc[1, 2], legend = False)
-    ax_fluc[1, 2].set_title("K = 1e-3", fontsize = 18)
-    ax_fluc[1, 2].set_xlabel("Wavelength (nm)", fontsize = 18)
-
-
-    for ax in fig_fluc.axes:
+def plot_detection_limits(case_id, C_gmin, C_gmin_tot):
+    """Display the LED sweep and the two reference-K detection spectra."""
+    n = len(C_gmin_tot)
+    fig, axes = plt.subplots(2, (n + 1) // 2, squeeze=False,
+                            layout="constrained", figsize=(13, 7))
+    fig.suptitle(f"Case {case_id}: Effect of LED intensity fluctuations")
+    for i, (k, df) in enumerate(C_gmin_tot.items()):
+        ax = axes.flat[i]
+        df.plot(ax=ax, legend=(i == 0), logy=True)
+        ax.set_title(f"K = {k:g}")
+        ax.set_xlabel("Wavelength (nm)")
+        ax.set_ylabel(r"$C_{g,\min}$ (mmol/L)")
         ax.grid(True)
-        ax.tick_params(axis = "both", labelsize = 18)
-        ax.set_yscale("log")
+    for ax in list(axes.flat)[n:]:
+        ax.set_visible(False)
+
+    k_ref = 0 if 0 in C_gmin else next(iter(C_gmin))
+    for title, df in [("Without confounders", C_gmin[k_ref]),
+                      ("With confounders", C_gmin_tot[k_ref])]:
+        _, ax = plt.subplots(layout="constrained")
+        df.plot(ax=ax, logy=True)
+        ax.set_title(f"Case {case_id}: {title} (K = {k_ref:g})")
+        ax.set_xlabel("Wavelength (nm)")
+        ax.set_ylabel(r"$C_{g,\min}$ (mmol/L)")
+        ax.grid(True)
 
 
-    C_gmin[0].plot()
-    plt.title("Glucose Detection Limit Without Confounders", fontsize = 18)
-    plt.xlabel("Wavelength (nm)", fontsize = 18)
-    plt.ylabel("$C_{g,min}$", fontsize = 18)
-    plt.yscale("log")
-    plt.tick_params(axis = "both", labelsize = 18)
-    plt.grid(visible = True)
+def run_single_channel(case_id="D", k_values=None, delta_W=0.01,
+                       delta_B=0.001, show=True):
+    """Load one case and report optimum configurations across selected K values."""
+    data = metrics.load_case_metrics(case_id)
+    k_values = list(hardware.k_fluc if k_values is None else k_values)
+    if not k_values:
+        raise ValueError("Supply at least one K value")
+
+    E_water = metrics.water_detection_error(delta_W, case_id, data=data)
+    E_blood = metrics.blood_detection_error(delta_B, case_id, data=data)
+    C_gmin, C_gmin_tot, SNR_by_k = {}, {}, {}
+    rows = []
+
+    for k in k_values:
+        C_gmin[k], SNR_by_k[k] = single_channel_analysis(data, k)
+        C_gmin_tot[k] = np.sqrt(C_gmin[k]**2 + E_water**2 + E_blood**2)
+        rows.append(_best_configuration(C_gmin[k], SNR_by_k[k], data, k, False))
+        rows.append(_best_configuration(C_gmin_tot[k], SNR_by_k[k], data, k, True))
+
+    summary = pd.DataFrame(rows)
+    for confounders in (False, True):
+        label = "with" if confounders else "without"
+        print(f"\nCase {case_id}: Optimal configurations {label} confounders")
+        print(summary.loc[summary.confounders == confounders]
+              .drop(columns="confounders").to_string(index=False))
+
+    if show:
+        plot_detection_limits(case_id, C_gmin, C_gmin_tot)
+        plt.show()
+    return {"summary": summary, "C_gmin": C_gmin,
+            "C_gmin_tot": C_gmin_tot, "SNR": SNR_by_k}
 
 
-    C_gmin_tot[0].plot()
-    plt.title("Glucose Detection Limit With Confounders", fontsize = 30)
-    plt.xlabel("Wavelength (nm)", fontsize = 30)
-    plt.ylabel("$C_{g,min}$", fontsize = 30)
-    plt.legend(fontsize = 24)
-    plt.yscale("log")
-    plt.tick_params(axis = "both", labelsize = 30)
-    plt.grid(visible = True)
-
-print("Glucose detection limit without confounders for various K values")
-print("===============================")
-for i, k in enumerate(hardware.k_fluc):
-
-    df = C_gmin[i]
-
-    wavelength, sds = df.stack().idxmin()
-    min_cg = df.loc[wavelength, sds]
-
-    snr = SNR_list[i].loc[wavelength, sds]
-    glucose_sensitivity = metrics.dA_dCg_df.loc[wavelength, sds]
-    blood_interference = metrics.dA_dB_df.loc[wavelength, sds]
-    water_interference = metrics.dA_dW_df.loc[wavelength, sds]
-
-    blood_absorption = metrics.derm_dA_dB_dmu_a.loc[wavelength, sds]
-    blood_scattering = metrics.derm_dA_dB_dmu_s.loc[wavelength, sds]
-
-    print(f"Best sensor configuration for K = {k}")
-    print(f"Wavelength: {wavelength} nm")
-    print(f"SDS: {sds}")
-    print(f"Minimum glucose detection limit: {min_cg:.6f}")
-    print(f"SNR: {snr:.6e}")
-    print(f"Glucose sensitivity: {glucose_sensitivity:.6e}")
-    print(f"Blood interference: {blood_interference:.6e}")
-    print(f"Water interference: {water_interference:.6e}")
-    
-    print("===============================")
-
-print("\nGlucose detection limit with confounders for various K values")
-print("===============================")
-for i, k in enumerate(hardware.k_fluc):
-
-    df = C_gmin_tot[i]
-
-    wavelength, sds = df.stack().idxmin()
-    min_cg = df.loc[wavelength, sds]
-
-    snr = SNR_list[i].loc[wavelength, sds]
-    glucose_sensitivity = metrics.dA_dCg_df.loc[wavelength, sds]
-    blood_interference = metrics.dA_dB_df.loc[wavelength, sds]
-    water_interference = metrics.dA_dW_df.loc[wavelength, sds]
-
-    blood_absorption = metrics.derm_dA_dB_dmu_a.loc[wavelength, sds]
-    blood_scattering = metrics.derm_dA_dB_dmu_s.loc[wavelength, sds]
-    
-    print(f"Best sensor configuration for K = {k}")
-    print(f"Wavelength: {wavelength} nm")
-    print(f"SDS: {sds}")
-    print(f"Minimum glucose detection limit: {min_cg:.6f}")
-    print(f"SNR: {snr:.6e}")
-    print(f"Glucose sensitivity: {glucose_sensitivity:.6e}")
-    print(f"Blood interference: {blood_interference:.6e}")
-    print(f"Water interference: {water_interference:.6e}")
-
-    print("===============================")
-
-
-plt.show()
+if __name__ == "__main__":
+    run_single_channel()

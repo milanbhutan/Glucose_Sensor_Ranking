@@ -14,9 +14,36 @@ sds_mm = {
     "SDS_4.1mm": 4.1,
 }
 
-photon_count = 1e6
+photon_count = 1e7
 
-background_n = 1.4
+n_cases = {
+    "A": {"epi_n": 1.370, "background_n": 1.0},
+    "B": {"epi_n": 1.370, "background_n": 1.4},
+    "C": {"epi_n": 1.466, "background_n": 1.0},
+    "D": {"epi_n": 1.466, "background_n": 1.4},
+    "E": {"epi_n": 1.400, "background_n": 1.4}
+}
+
+metric_names = [
+    "dA_dCg_total",
+    "dA_dmu_a",
+    "dA_dmu_s",
+    "dA_dCg_mu_a",
+    "dA_dCg_mu_s",
+    "mean_path_glass",
+    "mean_path_epi",
+    "mean_path_derm",
+    "mean_path_sub",
+    "mean_path_total",
+    "epi_dA_dmu_s",
+    "derm_dA_dmu_s",
+    "sub_dA_dmu_s",
+    "beta_glass",
+    "beta_epi",
+    "beta_derm",
+    "beta_sub",
+    "power_dB"
+]
 
 glass_thickness_mm = 0.2
 epi_thickness_mm = 0.1     
