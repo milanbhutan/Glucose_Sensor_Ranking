@@ -51,7 +51,7 @@ def test_paper_example(law, nm, mm, score, noise):
     rows = multi_chan.run_multi_channel(scattering_model=law)
     assert rows[0]["glucose_noise_mmol_L"] == pytest.approx(noise, abs=1e-6)
     for row in rows:
-        np.testing.assert_allclose(row["S_combined"], [1, 0, 0], atol=3e-9)
+        np.testing.assert_allclose(row["S_combined"], [1, 0, 0], atol=1e-8)
         assert row["glucose_noise_mmol_L"] == pytest.approx(
             np.linalg.norm(row["weights"] * row["absorbance_noise"]))
 

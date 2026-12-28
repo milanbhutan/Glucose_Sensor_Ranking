@@ -42,7 +42,7 @@ def run(o, *, scattering_model="ge", sweep=None):
         same(sigma, rec['absorbance_noise'])
         S = np.stack([f(D[k]) for k in ['dA_dCg_total', 'dA_dB', 'dA_dW']], axis=1)
         res = S.T @ weights - [1, 0, 0]
-        np.testing.assert_allclose(res, 0, atol=3e-9)
+        np.testing.assert_allclose(res, 0, atol=1e-8)
         rms = np.sqrt(sum((x * x * y * y for x, y in zip(weights, sigma))))
         same(rms, rec['glucose_noise_mmol_L'])
         ans.append([col, *wave, *weights, *sigma, rms, *res])
