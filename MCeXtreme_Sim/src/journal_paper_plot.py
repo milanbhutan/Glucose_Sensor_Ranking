@@ -14,9 +14,9 @@ OUTPUT_DIR = SRC / "journal_figures"
 SDS = "SDS_2.9mm"
 GE_GRID = sorted(list(range(1000, 1701, 10)) + [1314])
 CONSTITUENT_GRID = list(range(600, 1701, 10))
-STYLE = {"font.size": 8, "axes.labelsize": 8, "axes.titlesize": 8,
-         "legend.fontsize": 7, "xtick.labelsize": 7.5,
-         "ytick.labelsize": 7.5, "pdf.fonttype": 42,
+STYLE = {"font.size": 8.5, "axes.labelsize": 8.5, "axes.titlesize": 8,
+         "legend.fontsize": 8, "xtick.labelsize": 8,
+         "ytick.labelsize": 8, "pdf.fonttype": 42,
          "axes.linewidth": .7, "lines.linewidth": 1.15,
          "savefig.facecolor": "white"}
 
@@ -67,7 +67,7 @@ def _finish_axes(ax):
 
 def _panel(ax, label):
     ax.set_title("")
-    ax.set_title(label, loc="left", fontweight="normal")
+    ax.set_title(label, loc="left", fontweight="bold")
 
 
 def export_convergence_figure(output_dir=OUTPUT_DIR, root=None, selected_sds=SDS):
@@ -81,15 +81,16 @@ def export_convergence_figure(output_dir=OUTPUT_DIR, root=None, selected_sds=SDS
                 raise ValueError(f"Missing/incompatible convergence data: {n}, {kind}")
     with plt.rc_context(STYLE):
         fig = plot_convergence(root=root, selected_sds=selected_sds)
-        fig.set_size_inches(7.1, 2.9)
+        fig.set_size_inches(7.1, 2.43)
         fig.suptitle("")
         ax, se = fig.axes
         _panel(ax, "(a) Mean glucose sensitivity")
         _panel(se, "(b) Absolute standard error")
-        ax.legend(title="Photons/batch", ncols=2, fontsize=6.5, title_fontsize=7,
-                  loc="lower left", framealpha=.9)
         # Highlight the highest-count curve without changing its data.
-        ax.lines[-1].set_linewidth(1.9)
+        for line in ax.lines: line.set_linewidth(.9)
+        ax.lines[-1].set_color("#072f4d")
+        ax.lines[-1].set_linewidth(1.45)
+        ax.legend(title="Photons/batch", ncols=2, fontsize=7.3, title_fontsize=7.5, loc="lower left", framealpha=.92, handlelength=1.4, columnspacing=1., borderpad=.25, labelspacing=.18)
         ax.lines[-1].set_zorder(5)
         se.legend(loc="upper right")
         for a in fig.axes:
@@ -108,12 +109,12 @@ def export_ge_benchmark_figure(output_dir=OUTPUT_DIR, case_id="B"):
              ("dA_dmu_s", r"$\partial A/\partial\mu_s$ (mm)", "(b) Scattering Jacobian"),
              ("dA_dCg_total", r"$dA/dC_g$ (L/mmol)", "(c) Glucose sensitivity")]
     with plt.rc_context(STYLE):
-        fig, axes = plt.subplots(1, 3, figsize=(7.1, 2.65), layout="constrained")
+        fig, axes = plt.subplots(1, 3, figsize=(7.1, 2.38), layout="constrained")
         for ax, (metric, ylabel, title) in zip(axes, specs):
             y, se = _case_metric("Ge", case_id, metric)
             ax.plot(ref.index, ref[metric], "o--", color="0.25", ms=2.2,
-                    lw=.9, label="Ge 2024 (digitized)")
-            line, = ax.plot(y.index, y, label=f"Framework: Case {case_id}")
+                    lw=.9, label="Ge (2024)")
+            line, = ax.plot(y.index, y, label=f"Case {case_id}")
             ax.fill_between(y.index, y-se, y+se, color=line.get_color(), alpha=.16,
                             linewidth=0)
             est = np.interp(ref.index, y.index, y, left=np.nan, right=np.nan)
@@ -126,21 +127,21 @@ def export_ge_benchmark_figure(output_dir=OUTPUT_DIR, case_id="B"):
             ax.set_xticks([1000, 1300, 1600])
             _panel(ax, title)
             _finish_axes(ax)
-        axes[0].legend(loc="best", framealpha=.9, fontsize=6.3)
+        axes[0].legend(loc="best", framealpha=.9, fontsize=7.3, handlelength=1.4, borderpad=.26)
         return _save(fig, output_dir, "ge2024_benchmark.pdf")
 
 
 def export_refractive_index_figure(output_dir=OUTPUT_DIR, selected_sds=SDS):
     """Five refractive-index cases for both models; shading is mean +/- one MC SE."""
     with plt.rc_context(STYLE):
-        fig, axes = plt.subplots(1, 2, figsize=(7.1, 3.15), layout="constrained")
+        fig, axes = plt.subplots(1, 2, figsize=(7.1, 2.7), layout="constrained")
         styles = ["-", "--", "-.", ":", (0, (5, 2, 1, 2))]
         for ax, model, title in zip(axes, ["Ge", "constituent"],
-                                    ["(a) Ge tissue model", "(b) Constituent model"]):
+                                    ["(a) Iino spectra in Ge geometry", "(b) Constituent model"]):
             for i, (case_id, case) in enumerate(config.n_cases.items()):
                 y, se = _case_metric(model, case_id, "dA_dCg_total", selected_sds)
                 label = f"{case_id}: {case['epi_n']:.3f}, {case['background_n']:.1f}"
-                line, = ax.plot(y.index, y, color=f"C{i % 10}",
+                line, = ax.plot(y.index, y, color=["#0764ad","#b44108","#16856e","#8e5298","#222222"][i],
                                 ls=styles[i % len(styles)], label=label)
                 ax.fill_between(y.index, y-se, y+se, color=line.get_color(),
                                 alpha=.10, linewidth=0)
@@ -165,7 +166,8 @@ def export_parameter_sensitivity_figure(results_dir=None, output_dir=None,
     counts = pd.read_csv(results_dir / f"winner_counts_{name}.csv")
     with plt.rc_context(STYLE):
         fig, ax = plot_winner_frequency(counts, top_n=top_n,
-                                        figsize=(3.5, 3.15), compact=True)
+                                        figsize=(3.5, 2.55), compact=True)
+        for bar in ax.patches: bar.set_facecolor("#126e70")
         ax.spines[["top", "right"]].set_visible(False)
         return _save(fig, output_dir, f"parameter_sensitivity_winner_frequency_{name}.pdf")
 
@@ -200,9 +202,63 @@ def export_optical_properties_figure(output_dir=OUTPUT_DIR):
         return _save(fig, output_dir, "optical_properties_optional.pdf")
 
 
+def export_graphical_abstract(output_dir=OUTPUT_DIR, results_dir=None):
+    """Counts of selected designs in the restricted, both-perturbations-active subset."""
+    folder = (Path(results_dir) if results_dir is not None else
+              analysis_DIR / "parameter_sensitivity_results")
+    df = pd.read_csv(folder / "scenario_winners_ge_1000nm.csv")
+    keys = ["case", "K", "B", "W"]
+    if df.duplicated(keys).any() or len(df) != 625 or df[keys + ["SDS_mm", "wavelength_nm"]].isna().any().any():
+        raise ValueError("Expected one restricted result per scenario in the five-case study.")
+    selected = df.loc[(df.B > 0) & (df.W > 0)].copy()
+    selected["exterior"] = selected["case"].map(
+        {k: v["background_n"] for k, v in config.n_cases.items()})
+    if len(selected) != 400 or selected.exterior.isna().any():
+        raise ValueError("Check the 400 scenarios with both perturbations active.")
+    counts = selected.groupby(["wavelength_nm", "exterior"]).size().unstack(fill_value=0)
+    colors = ["#086769", "#A6461B"]
+    ink = "#162F42"
+    with plt.rc_context(STYLE):
+        fig, axes = plt.subplots(1, 2, figsize=(3.06, 1.88), sharey=True)
+        fig.subplots_adjust(left=.184, right=.983, bottom=.221, top=.665, wspace=.16)
+        fig.text(.5, .969, "Selected designs by exterior index", ha="center", va="top",
+                 fontsize=10, color=ink, weight="bold")
+        fig.text(.5, .88, f"{len(selected)} scenarios with blood and water changes",
+                 ha="center", va="top", fontsize=7.75, color=ink)
+        ymax = counts.to_numpy().max()
+        for ax, ext, label, color in zip(axes, (1.0, 1.4), ("Air", "Matched"), colors):
+            sub = selected.loc[selected.exterior == ext]
+            if sub.SDS_mm.nunique() != 1:
+                raise ValueError("This graphic requires a single selected spacing per exterior.")
+            sds = sub.SDS_mm.iloc[0]
+            vals = counts[ext].values
+            rows = np.arange(len(vals))
+            ax.barh(rows, vals, color=color, height=.62)
+            for row, n in enumerate(vals):
+                if n:
+                    ax.text(n + .035*ymax, row, str(n), va="center", color=ink,
+                            fontsize=8, weight="bold")
+            ax.set_yticks(rows, [f"{v:g}" for v in counts.index])
+            ax.tick_params(axis="y", length=0, pad=3, colors=ink, labelsize=8)
+            ax.set_ylim(len(vals)-.5, -.5)
+            ax.set_xlim(0, ymax * 1.30)
+            ax.set_xticks([])
+            ax.spines[["top", "right", "bottom"]].set_visible(False)
+            ax.spines["left"].set_color("#91a7ad")
+            ax.set_title(f"{label} ({ext:.1f})\n{sds:.1f} mm spacing", fontsize=8.1,
+                         color=color, weight="bold", pad=3)
+        fig.text(.106, .69, "nm", color=ink, ha="center", fontsize=8, weight="bold")
+        fig.text(.5, .132, "Number of scenarios", color=ink,
+                 ha="center", fontsize=7.6)
+        fig.text(.5, .032, "1000–1700 nm search, selected pairs only", ha="center",
+                 fontsize=7.3, color="#425563")
+        return _save(fig, output_dir, "graphical_abstract.pdf")
+
+
+
 def export_all_figures(output_dir=OUTPUT_DIR, *, include_optional=False):
     """Export proposed manuscript figures; missing data raise instead of fabricating plots."""
-    paths = [export_convergence_figure(output_dir),
+    paths = [export_graphical_abstract(output_dir), export_convergence_figure(output_dir),
              export_ge_benchmark_figure(output_dir),
              export_refractive_index_figure(output_dir),
              export_parameter_sensitivity_figure(output_dir=output_dir)]
@@ -218,3 +274,5 @@ if __name__ == "__main__":
     parser.add_argument("--include-optional", action="store_true")
     args = parser.parse_args()
     export_all_figures(args.output_dir, include_optional=args.include_optional)
+
+

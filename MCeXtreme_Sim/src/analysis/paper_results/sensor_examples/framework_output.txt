@@ -1,0 +1,110 @@
+
+full: 625 scenarios
+ wavelength_nm  SDS_mm  wins  percentage
+          1110     1.4   122       19.52
+          1100     1.4    83       13.28
+          1060     1.7    57        9.12
+           900     3.8    50        8.00
+           620     1.1    48        7.68
+          1080     1.7    45        7.20
+          1020     1.7    35        5.60
+           690     1.1    32        5.12
+          1080     1.4    30        4.80
+          1490     1.7    18        2.88
+
+ge_1000nm: 625 scenarios
+ wavelength_nm  SDS_mm  wins  percentage
+          1110     1.4   122       19.52
+          1100     1.4   115       18.40
+          1050     0.5    89       14.24
+          1060     1.7    71       11.36
+          1020     1.7    69       11.04
+          1080     1.7    45        7.20
+          1080     1.4    30        4.80
+          1490     1.7    18        2.88
+          1200     2.0    15        2.40
+          1480     2.0    15        2.40
+
+Candidate region: 1020-1110 nm, 1.4-1.7 mm
+                  group  inside  total  percentage
+          All scenarios     452    625       72.32
+          Nonzero blood     452    500       90.40
+Nonzero blood and water     400    400      100.00
+Case D, SDS_1.7mm, K = 0.0001
+Wavelengths: [1030, 1200, 1450]
+Sensitivity matrix:
+ [[-1.68872295e-04  1.42761367e+02  1.23208479e-01]
+ [-2.12696806e-05  8.99974534e+01  4.98731896e-01]
+ [ 3.22230180e-04 -4.43701721e+01  2.80986707e+00]]
+Weight vector: [-14927.13856065  22070.06765797  -3262.75102529]
+Combined sensitivities: [1.00000000e+00 2.03726813e-10 1.81898940e-12]
+Channel SNR: [9999.98469852 9999.98242827 9999.36276693]
+Channel RMS absorbance noise: [0.0001     0.0001     0.00010001]
+Combined RMS glucose-equivalent noise: 2.68432 mmol/L
+Assumption: uncorrelated channel noise
+
+Case D, SDS_1.7mm, K = 0.0001
+Wavelengths: [1030, 1200, 1600]
+Sensitivity matrix:
+ [[-1.68872295e-04  1.42761367e+02  1.23208479e-01]
+ [-2.12696806e-05  8.99974534e+01  4.98731896e-01]
+ [ 1.11267361e-04  8.50627015e+01  2.12638534e+00]]
+Weight vector: [-12178.15299593  23963.32896891  -4914.83109259]
+Combined sensitivities: [ 1.00000000e+00 -1.74622983e-10  1.81898940e-12]
+Channel SNR: [9999.98469852 9999.98242827 9999.95294941]
+Channel RMS absorbance noise: [0.0001 0.0001 0.0001]
+Combined RMS glucose-equivalent noise: 2.73259 mmol/L
+Assumption: uncorrelated channel noise
+
+Case D, SDS_1.7mm, K = 0.0001
+Wavelengths: [1200, 1450, 1620]
+Sensitivity matrix:
+ [[-2.12696806e-05  8.99974534e+01  4.98731896e-01]
+ [ 3.22230180e-04 -4.43701721e+01  2.80986707e+00]
+ [ 1.50000154e-04  7.64658698e+01  2.04802775e+00]]
+Weight vector: [-470172.36243281 -224807.35414381  422928.22138363]
+Combined sensitivities: [ 1.00000000e+00  0.00000000e+00 -1.16415322e-10]
+Channel SNR: [9999.98242827 9999.36276693 9999.95582337]
+Channel RMS absorbance noise: [0.0001     0.00010001 0.0001    ]
+Combined RMS glucose-equivalent noise: 67.1176 mmol/L
+Assumption: uncorrelated channel noise
+
+Case D, SDS_2.3mm, K = 0.0001
+Wavelengths: [1030, 1200, 1450]
+Sensitivity matrix:
+ [[-1.10394964e-03  3.19597889e+02  2.01317878e-01]
+ [-1.23358460e-03  3.17798919e+02  6.96779561e-01]
+ [ 4.22801880e-04 -6.49837194e+01  2.34841524e+00]]
+Weight vector: [ 5854.33742568 -5647.46763531  1173.7520654 ]
+Combined sensitivities: [1.00000000e+00 8.73114914e-11 4.54747351e-13]
+Channel SNR: [9999.97390223 9999.96401475 9994.02386469]
+Channel RMS absorbance noise: [0.0001     0.0001     0.00010006]
+Combined RMS glucose-equivalent noise: 0.821869 mmol/L
+Assumption: uncorrelated channel noise
+
+Case D, SDS_2.3mm, K = 0.0001
+Wavelengths: [1030, 1200, 1600]
+Sensitivity matrix:
+ [[-1.10394964e-03  3.19597889e+02  2.01317878e-01]
+ [-1.23358460e-03  3.17798919e+02  6.96779561e-01]
+ [-1.23523496e-03  3.54159328e+02  2.98636864e+00]]
+Weight vector: [ 5947.39968831 -7478.89005418  1344.04701337]
+Combined sensitivities: [ 1.00000000e+00  1.16415322e-10 -4.54747351e-13]
+Channel SNR: [9999.97390223 9999.96401475 9999.84200253]
+Channel RMS absorbance noise: [0.0001 0.0001 0.0001]
+Combined RMS glucose-equivalent noise: 0.964948 mmol/L
+Assumption: uncorrelated channel noise
+
+Case D, SDS_2.3mm, K = 0.0001
+Wavelengths: [1200, 1450, 1620]
+Sensitivity matrix:
+ [[-1.23358460e-03  3.17798919e+02  6.96779561e-01]
+ [ 4.22801880e-04 -6.49837194e+01  2.34841524e+00]
+ [-1.19270306e-03  3.40073145e+02  2.88092458e+00]]
+Weight vector: [ 66006.10370123  45434.73264059 -53000.80518552]
+Combined sensitivities: [ 1.00000000e+00  0.00000000e+00 -2.91038305e-11]
+Channel SNR: [9999.96401475 9994.02386469 9999.86033194]
+Channel RMS absorbance noise: [0.0001     0.00010006 0.0001    ]
+Combined RMS glucose-equivalent noise: 9.60874 mmol/L
+Assumption: uncorrelated channel noise
+

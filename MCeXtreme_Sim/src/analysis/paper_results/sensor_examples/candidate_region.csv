@@ -1,0 +1,4 @@
+group,wavelength_min_nm,wavelength_max_nm,SDS_min_mm,SDS_max_mm,inside,total,percentage
+All scenarios,1020,1110,1.4,1.7,452,625,72.32
+Nonzero blood,1020,1110,1.4,1.7,452,500,90.4
+Nonzero blood and water,1020,1110,1.4,1.7,400,400,100.0
