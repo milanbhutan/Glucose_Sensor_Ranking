@@ -8,6 +8,10 @@ The main design principle is to separate expensive photon transport from downstr
 
 ## Software architecture
 
+<img width="2387" height="991" alt="AdobeExpressPhotos_e7ca281f3eae45b68821c8a9fbf8b8a9_CopyEdited" src="https://github.com/user-attachments/assets/4eeb2a13-5e4d-4131-b16c-058025864460" />
+
+
+
 The workflow consists of four stages:
 
 1. **Optical modeling:** Literature spectra and tissue composition define wavelength-dependent optical properties. An alternative Ge et al. (2024) tissue model supports literature benchmarking.
