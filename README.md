@@ -312,6 +312,3 @@ The suite checks optical absorption calculations, invalid inputs, multichannel c
 - Optical boundary assumptions and Monte Carlo uncertainty can affect configuration rankings, especially where blood interference sensitivity is small relative to its numerical uncertainty.
 - The current hardware model does not comprehensively represent motion, contact pressure, temperature, pigmentation variability, circuit response or correlated channel noise.
 - Physical sensor experiments and independent validation are necessary before drawing conclusions about practical glucose monitoring performance.
-
-## Citation
-Will cite my paper here
