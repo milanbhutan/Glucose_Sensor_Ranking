@@ -101,7 +101,25 @@ For a custom parameter sensitivity study, specify a separate output directory to
 python main.py sensitivity --case B D --k 1e-5 1e-4 --min-wavelength 1000 --output-dir custom_sensitivity --no-show
 ```
 
-The multichannel analysis demonstrates algebraic cancellation of modeled blood and water sensitivity while retaining unit glucose sensitivity. It does not calculate a noise-limited multichannel detection threshold or establish experimental interference rejection.
+The multichannel analysis demonstrates algebraic cancellation of modeled blood and water sensitivity while retaining unit glucose sensitivity. It also calculates propagated RMS glucose-equivalent hardware noise under the assumption of uncorrelated channel noise. These are modeled quantities, not experimentally validated detection thresholds or interference rejection.
+
+### Select a blood scattering model
+
+The `metrics`, `rank`, `multichannel` and `sensitivity` commands accept `--scattering-model`:
+
+| Option | Interpretation |
+| --- | --- |
+| `ge` | Ge-inspired proportional scattering (legacy default; stress test for the homogeneous dermis) |
+| `lapitan` | Baseline-matched ordinary scattering mixture |
+| `reduced_fixed_g` | Baseline-matched reduced scattering mixture converted to an ordinary scattering derivative at fixed dermal anisotropy |
+
+All three use compatible constituent-model transport data; they change the assumed blood-induced scattering derivative, not the baseline optical properties or simulated phase function.
+
+```bash
+python main.py rank --case D --scattering-model lapitan --no-show
+python main.py multichannel --case D --scattering-model reduced_fixed_g
+python main.py sensitivity --scattering-model lapitan --no-show
+```
 
 ### Use the framework from Python or an IDE
 
@@ -203,9 +221,9 @@ The default study evaluates a factorial grid of:
 | Absolute blood fraction perturbation | 0, 0.0005, 0.001, 0.002, 0.005 |
 | Absolute water fraction perturbation | 0, 0.005, 0.01, 0.02, 0.05 |
 
-For each of the 625 scenarios, the framework selects the wavelength/SDS pair minimizing the combined modeled glucose-equivalent metric. The analysis independently ranks both the full wavelength grid and a restricted grid at wavelengths of at least 1000 nm, motivated by limited shorter-wavelength glucose optical-property data.
+For each of the 625 scenarios per blood scattering model, the framework selects the wavelength/SDS pair minimizing the combined modeled glucose-equivalent metric. The analysis independently ranks both the full wavelength grid and a restricted grid at wavelengths of at least 1000 nm, motivated by limited shorter-wavelength glucose optical-property data.
 
-The module displays frequency bar charts of joint wavelength/SDS winners and, by default, one heatmap per case for K = 10^-4. It writes numerical CSVs, not image or PDF files, to `src/analysis/parameter_sensitivity_results/`:
+The module displays frequency bar charts of joint wavelength/SDS winners and, by default, one heatmap per case for K = 10^-4. It writes numerical CSVs, not image or PDF files, to `src/analysis/parameter_sensitivity_results/` for the default `ge` law and to model-specific subdirectories for the two mixtures (unless a custom output directory is supplied):
 
 | Output | Description |
 | --- | --- |
@@ -217,33 +235,53 @@ The module displays frequency bar charts of joint wavelength/SDS winners and, by
 
 The candidate region is derived from the bounding ranges of restricted-grid winners when both blood and water perturbations are nonzero; coverage of that subset is therefore 100% by construction. Coverage over all scenarios is descriptive, not a probability of optimal patient performance or a guarantee that every fixed configuration in the region is robust.
 
-## Reproduce manuscript figures
+## Reproduce the three-model manuscript study
 
-Run the repository's publication plotting module from `MCeXtreme_Sim/src/`:
+From `MCeXtreme_Sim/src/`, run the following command with a new output directory:
 
 ```bash
-# Refresh parameter sensitivity results if needed
-python main.py sensitivity --no-show
-
-# Export the four principal quantitative manuscript figures as vector PDFs
-python journal_paper_plot.py
-
-# Include optional optical-property and full-spectrum frequency figures
-python journal_paper_plot.py --include-optional
+python main.py blood-study --output-dir reproduced_results
 ```
 
-The default destination is `src/journal_figures/`:
+This uses the supplied constituent-model means, batch checkpoints, reference ranking tables and benchmark data. No new GPU photon transport is launched. It evaluates 625 scenarios per blood scattering model (1,875 restricted-grid winners in total), compares fixed candidate regions, checks spectral interpolation and batch-omission stability, analyzes exterior refractive-index selection, calculates single- and multichannel examples, and exports figures.
+
+Omitting `--output-dir` writes to `src/analysis/paper_results/blood_study/`. An explicitly specified directory must not already exist. Preserve the original saved Ge-law reference rankings in `analysis/parameter_sensitivity_results/`.
+
+Key generated files in the study directory include:
+
+| Output | Description |
+| --- | --- |
+| `scenario_comparison.csv` | Restricted-grid winners for all three models |
+| `region_comparison.csv` | Model-specific candidate regions |
+| `fixed_region_comparison.csv` | Comparison against the same reference region |
+| `derivatives_per_fraction.csv` | Blood scattering slopes by wavelength and model |
+| `stability.csv`, `interpolation_summary.csv` | Ranking stability and alternate spectral joins |
+| `spacing_distribution.csv`, `active_pairs.csv` | Exterior-index and active-perturbation selection summaries |
+| `components.csv`, `multichannel.csv` | Interference components and multichannel examples |
+| `study.json`, `COMPLETE.txt` | Study settings and completion status |
+| `figures/` | Generated vector PDFs |
+
+Each scattering law also has a separate subdirectory with its own results. `COMPLETE.txt` reports completion of the full workflow, not independent physical validation.
+
+## Reproduce manuscript figures
+
+The complete study above also generates figures. To export them again from an existing study directory:
+
+```bash
+python journal_paper_plot.py --results-dir reproduced_results --output-dir reproduced_figures
+```
+
+Without `--output-dir`, the plotting module writes to `src/journal_figures/`. The current standard outputs are:
 
 - `convergence_Ge.pdf`
 - `refractive_index_sensitivity.pdf`
 - `ge2024_benchmark.pdf`
-- `parameter_sensitivity_winner_frequency_ge_1000nm.pdf`
+- `blood_model_winners.pdf`
+- `graphical_abstract.pdf` (a programmatically generated summary, not necessarily the author-supplied illustration in the manuscript)
 
-The optional outputs are `optical_properties_optional.pdf` and `parameter_sensitivity_winner_frequency_full.pdf`.
+Add `--include-optional` to export `optical_properties_optional.pdf` and `parameter_sensitivity_winner_frequency_full.pdf`. To export only the three-model winner-frequency figure, use `python main.py paper --results-dir reproduced_results --output-dir reproduced_figures` (or `python main.py paper --full` for the single-model full-spectrum ranking figure).
 
-These commands use the saved simulation/analysis data and existing literature reference CSVs. They do not launch new photon transport. The benchmark uses the Ge-model Case B data and stored literature comparison values. The Canva software architecture diagram is author-supplied and is not a quantitative plot generated by Python.
-
-To export only the parameter sensitivity frequency figure, use `python main.py paper` (or add `--full` for the full-spectrum version).
+The benchmark uses the Ge-model Case B data and stored literature comparison values. The software architecture diagram is author-supplied and is not a quantitative plot generated by Python.
 
 Additional optical spectra can be inspected directly:
 
@@ -258,6 +296,7 @@ python spectra_plots/600_1700nm.py
 ```text
 Glucose_Sensor_Ranking/
 ├── README.md
+├── LICENSE
 ├── pyproject.toml
 └── MCeXtreme_Sim/
     ├── Blood_Absorption_Data/
@@ -278,15 +317,24 @@ Glucose_Sensor_Ranking/
         │   ├── convergence_results/
         │   └── refractive_index_results_Ge/
         ├── analysis/                   # Parameter and optical uncertainty analyses
-        │   └── parameter_sensitivity_results/
+        │   ├── param_sens.py            # Factorial sensor ranking sweep
+        │   ├── blood_model_study.py     # Three-law manuscript workflow
+        │   ├── ranking_stability.py     # Batch-level ranking stability
+        │   ├── interpolation_sensitivity.py # Alternate spectral joins
+        │   ├── exterior_selection.py    # Exterior-index selection summaries
+        │   ├── sensor_examples.py       # Manuscript-specific sensor examples
+        │   ├── paper_metrics.py         # Shared ranking and comparison utilities
+        │   ├── parameter_sensitivity_results/
+        │   └── paper_results/           # Derived manuscript analysis outputs
         ├── spectra_plots/              # Optical property visualizations
         ├── journal_paper_plot.py       # Reproducible manuscript figure export
         ├── journal_figures/            # Generated vector PDFs
         ├── test_framework.py           # Numerical and execution tests
+        ├── test_blood_models.py         # Blood-law and numerical regression tests
         └── gpu_test_results/           # Isolated GPU smoke-test output
 ```
 
-Generated folders may be absent until the relevant operation is executed or saved datasets are supplied. Preserve the original optical data directory structure when cloning or transferring the repository.
+This is a selective layout, not an exhaustive listing of every module or data file. Generated folders may be absent until the relevant operation is executed or saved datasets are supplied. Preserve the original optical data directory structure when cloning or transferring the repository.
 
 ## Software verification and tests
 
@@ -294,16 +342,16 @@ From `MCeXtreme_Sim/src/`, with the editable installation and pytest available:
 
 ```bash
 # Numerical and script smoke tests, excluding explicit GPU simulations
-python -m pytest test_framework.py -m "not gpu" -v
+python -m pytest -m "not gpu" -v
 
 # GPU smoke tests only (requires a compatible GPU and PMCX)
-python -m pytest test_framework.py -m gpu -v
+python -m pytest -m gpu -v
 
 # Entire suite
-python -m pytest test_framework.py -v
+python -m pytest -v
 ```
 
-The suite checks optical absorption calculations, invalid inputs, multichannel cancellation weights, and script execution. Script smoke tests use the noninteractive Matplotlib Agg backend; some require saved simulation data and installed PMCX even without launching GPU kernels. The GPU tests run reduced workloads for both tissue models and simulation modes and write to `gpu_test_results/`, separate from production data. A passing test suite does not establish numerical convergence or clinical accuracy.
+The two test modules check optical absorption calculations, invalid inputs, blood-scattering derivatives and baseline consistency, multichannel cancellation weights and propagated noise, manuscript example regressions, and script execution. The commands above discover both test files; use `python -m pytest test_blood_models.py -v` for the focused blood-model tests. Script smoke tests use the noninteractive Matplotlib Agg backend; some require saved simulation data and installed PMCX even without launching GPU kernels. The GPU tests run reduced workloads for both tissue models and simulation modes and write to `gpu_test_results/`, separate from production data. A passing test suite does not establish numerical convergence or clinical accuracy.
 
 ## Limitations
 
